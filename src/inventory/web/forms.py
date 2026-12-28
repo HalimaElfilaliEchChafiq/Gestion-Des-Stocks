@@ -16,7 +16,7 @@ MOVE_KINDS = (
     (Kind.RECEIPT, "Receive"),
     (Kind.SALE, "Sell"),
     (Kind.ISSUE, "Use internally"),
-    (Kind.RETURN, "Take back"),
+    (Kind.RETURN, "Return"),
     (TRANSFER, "Transfer"),
     (COUNT, "Count"),
 )

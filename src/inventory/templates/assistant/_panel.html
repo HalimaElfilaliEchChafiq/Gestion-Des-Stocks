@@ -8,6 +8,6 @@
   </div>
   <form class="shrink-0 border-t border-line p-4" hx-post="{% url 'assistant' %}" hx-target="#answers" hx-swap="beforeend" hx-indicator="#assistant-wait" hx-disabled-elt="find button" x-on:submit="send">
     <div class="flex items-end gap-2"><textarea id="assistant-question" class="input max-h-40 min-h-11" name="question" rows="1" maxlength="500" x-ref="question" x-on:keydown="enter" placeholder="What will run out next week?" aria-label="Your question"></textarea><button class="btn btn-primary h-11 w-11 px-0" aria-label="Ask">{% icon "arrow-up" %}</button></div>
-    <p class="mt-2 text-sm text-ink-3">{% if model %}Answered by {{ model }} on this computer.{% else %}Built-in question matcher. A local language model can be switched on in the settings.{% endif %}</p>
+    <p class="mt-2 text-sm text-ink-3">{% if model %}Answered by {{ model }} on this computer.{% else %}Answers common questions without a language model. A local one can be switched on in the settings.{% endif %}</p>
   </form>
 </div>

@@ -21,6 +21,7 @@ register = template.Library()
 
 MINUTE, HOUR, DAY = 60, 3600, 86400
 THOUSAND = 1000
+ISO_DATE = 10  # characters
 TEXT_COLUMNS = {
     "sku", "product", "warehouse", "supplier", "category", "status", "expected", "order number",
     "time", "kind", "person", "reason", "runs out on", "class", "email",
@@ -232,16 +233,24 @@ def lookup(mapping: dict[Any, Any], key: Any) -> Any:
 @register.filter
 def matrix_heads(letters: list[str]) -> list[tuple[str, str]]:
     """Meaning of the XYZ letters."""
-    meaning = {"X": "regular demand", "Y": "demand moves", "Z": "irregular demand"}
+    meaning = {"X": "regular demand", "Y": "variable demand", "Z": "irregular demand"}
     return [(letter, meaning[letter]) for letter in letters]
+
+
+def _as_day(text: str) -> str:
+    """Write an ISO date like every other date on the screen."""
+    try:
+        return day(date.fromisoformat(text)) if len(text) == ISO_DATE else text
+    except ValueError:
+        return text
 
 
 @register.filter
 def change_text(change: Any) -> str:
     """Old and new value of an audited field."""
     if not isinstance(change, list):
-        return str(change)
-    before, after = ("empty" if value in {None, ""} else str(value) for value in change)
+        return _as_day(str(change))
+    before, after = ("empty" if value in {None, ""} else _as_day(str(value)) for value in change)
     return f"{before} \u2192 {after}"
 
 

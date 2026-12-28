@@ -115,7 +115,7 @@ def test_command_palette_and_assistant(sign_in: SignIn) -> None:
     page.get_by_label("Your question").fill("What will run out in Fes in the next 14 days?")
     page.keyboard.press("Enter")
     answer = page.locator("[data-answer]")
-    expect(answer).to_contain_text("products_running_out", timeout=60_000)
+    expect(answer).to_contain_text("Looked up: products running out", timeout=60_000)
     expect(answer.locator("table a").first).to_be_visible()
 
 

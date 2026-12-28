@@ -13,7 +13,7 @@ from django.http import Http404, HttpResponse
 from django.shortcuts import get_object_or_404, redirect, render
 from django.utils import timezone
 
-from inventory.models import Product, PurchaseOrder, Supplier, Warehouse
+from inventory.models import Product, PurchaseOrder, StockMovement, Supplier, Warehouse
 from inventory.services import analysis, planning, purchasing
 from inventory.services.permissions import Action
 from inventory.web.common import (
@@ -182,13 +182,12 @@ def detail(request: AppRequest, pk: int) -> HttpResponse:
         "total": sum((line.amount for line in lines), Decimal(0)),
         "ordered": ordered,
         "arrived": arrived,
+        "still_open": sum(line.quantity_open for line in lines),
         "progress": round(100 * arrived / ordered) if ordered else 0,
         "late": order.is_late(timezone.localdate()),
-        "receipts": [
-            movement
-            for line in order.lines.prefetch_related("movements__recorded_by", "movements__product")
-            for movement in line.movements.all()
-        ],
+        "receipts": StockMovement.objects.filter(order_line__order=order).select_related(
+            "product", "recorded_by"
+        ),
         "may_receive": request.access.can_move_in(order.warehouse_id) and order.is_open,
         "may_edit": request.access.manages_orders and order.status == Status.DRAFT,
         "receiving": request.GET.get("receive") == "1",

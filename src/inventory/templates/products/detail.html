@@ -6,7 +6,7 @@
   {% picture product 76 %}
   <div class="min-w-48 flex-1">
     <h1 class="text-2xl">{{ product.name }}</h1>
-    <p class="mt-1 flex flex-wrap items-center gap-x-4 gap-y-1 text-ink-2"><span class="code">{{ product.sku }}</span>{% if product.classification %}<a class="class-tag" href="{% url 'insights' %}?class={{ product.classification }}" title="Value and regularity of demand">{{ product.classification }}</a>{% endif %}<span>{{ product.supplier.name }}, {{ product.lead_days }} days</span>{% if not product.is_active %}<span class="pill pill-neutral">Inactive</span>{% endif %}</p>
+    <p class="mt-1 flex flex-wrap items-center gap-x-4 gap-y-1 text-ink-2"><span class="code">{{ product.sku }}</span>{% if product.classification %}<a class="class-tag" href="{% url 'insights' %}?class={{ product.classification }}" title="Value and regularity of demand">{{ product.classification }}</a>{% endif %}<span>{{ product.supplier.name }}, delivers in {{ product.lead_days }} days</span>{% if not product.is_active %}<span class="pill pill-neutral">Inactive</span>{% endif %}</p>
   </div>
   <div class="flex gap-2">
     <a class="btn" href="{% url 'labels' %}?id={{ product.pk }}">{% icon "tag" %}Label</a>

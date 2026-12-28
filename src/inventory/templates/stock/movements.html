@@ -8,7 +8,7 @@
   <select class="input w-auto" name="kind" aria-label="Kind"><option value="">All kinds</option>{% for value, label in kinds %}<option value="{{ value }}" {% if request.GET.kind == value %}selected{% endif %}>{{ label }}</option>{% endfor %}</select>
   <select class="input w-auto" name="warehouse" aria-label="Warehouse"><option value="">All warehouses</option>{% for w in warehouses %}<option value="{{ w.code }}" {% if request.GET.warehouse == w.code %}selected{% endif %}>{{ w.name }}</option>{% endfor %}</select>
   <select class="input w-auto" name="person" aria-label="Person"><option value="">Everyone</option>{% for p in people %}<option value="{{ p.pk }}" {% if request.GET.person == p.pk|slugify %}selected{% endif %}>{{ p|person }}</option>{% endfor %}</select>
-  <label class="flex items-center gap-2 text-ink-2">From<input class="input w-auto" type="date" name="from" value="{{ request.GET.from }}"></label><label class="flex items-center gap-2 text-ink-2">to<input class="input w-auto" type="date" name="to" value="{{ request.GET.to }}"></label>
+  <div class="flex items-center gap-2 max-sm:w-full"><label class="flex min-w-0 items-center gap-2 text-ink-2">From<input class="input w-auto min-w-0 max-sm:px-1.5 max-sm:text-sm" type="date" name="from" value="{{ request.GET.from }}"></label><label class="flex min-w-0 items-center gap-2 text-ink-2">to<input class="input w-auto min-w-0 max-sm:px-1.5 max-sm:text-sm" type="date" name="to" value="{{ request.GET.to }}"></label></div>
 </form>
 <div id="table" class="fade mt-4">{% include "stock/_movements.html" %}</div>
 {% endblock %}

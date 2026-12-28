@@ -144,7 +144,7 @@ def test_insight_pages(nora: Client, planned: Product) -> None:
 
 def test_dashboard_numbers(nora: Client, planned: Product) -> None:
     page = nora.get("/")
-    assert "125 MAD" in page.content.decode()
+    assert ">125 <" in page.content.decode()
     assert page.context["risk_count"] == 1
 
 

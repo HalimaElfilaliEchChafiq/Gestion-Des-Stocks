@@ -243,7 +243,7 @@ def stock_card(product: Product, warehouse: Warehouse | None = None) -> QuerySet
     if warehouse:
         movements = movements.filter(warehouse=warehouse)
     return (
-        movements.select_related("warehouse", "recorded_by")
+        movements.select_related("warehouse", "recorded_by", "order_line")
         .annotate(running=Window(Sum("quantity"), order_by=[F("occurred_at").asc(), F("pk").asc()]))
         .order_by("-occurred_at", "-pk")
     )

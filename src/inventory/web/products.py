@@ -118,12 +118,12 @@ def product_list(request: AppRequest) -> HttpResponse:
     warehouses = active_warehouses()
     found = filtered(request).prefetch_related(Prefetch("levels", StockLevel.objects.order_by()))
     results = paginate(request, found)
-    advice: dict[int, planning.Advice] = {}
+    weakest: dict[int, analysis.ReplenishmentRow] = {}
     on_order: Counter[int] = Counter()
     ids = [product.pk for product in results]
     for row in analysis.replenishment(products=ids):
         # The rows are sorted by urgency, so the first one is the one to show.
-        advice.setdefault(row.product.pk, row.advice)
+        weakest.setdefault(row.product.pk, row)
         on_order[row.product.pk] += row.on_order
     rows = []
     for product in results:
@@ -133,7 +133,9 @@ def product_list(request: AppRequest) -> HttpResponse:
                 "product": product,
                 "levels": [(w, levels.get(w.pk, 0)) for w in warehouses],
                 "total": sum(levels.values()),
-                "advice": advice.get(product.pk),
+                "advice": (weak := weakest.get(product.pk)) and weak.advice,
+                "site": weak and weak.warehouse,
+                "reason": weak.reason if weak else "",
                 "on_order": on_order[product.pk],
             }
         )

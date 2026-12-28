@@ -16,10 +16,10 @@ from inventory.web.common import AppRequest, page, paginate
 
 ADVICE = {
     "AX": "Valuable and regular. Order often, in small quantities.",
-    "AY": "Valuable, demand moves. Check the forecast before each order.",
+    "AY": "Valuable, variable demand. Check the forecast before each order.",
     "AZ": "Valuable and irregular. Decide these orders one by one.",
     "BX": "Regular, medium value. Follow the suggested orders.",
-    "BY": "Medium value, demand moves. Follow the suggestions, review monthly.",
+    "BY": "Medium value, variable demand. Follow the suggestions, review monthly.",
     "BZ": "Medium value, irregular. Keep a moderate safety stock.",
     "CX": "Low value, regular. Order rarely, in large quantities.",
     "CY": "Low value. A larger stock costs little.",
@@ -28,7 +28,7 @@ ADVICE = {
 
 # Range of 1 - error / error of the simple method, from best to worst.
 GAIN_RANGES = (
-    ("Less than half", 0.5, math.inf),
+    ("More than half smaller", 0.5, math.inf),
     ("A quarter to a half smaller", 0.25, 0.5),
     ("Up to a quarter smaller", 0.0, 0.25),
     ("Up to a quarter larger", -0.25, 0.0),

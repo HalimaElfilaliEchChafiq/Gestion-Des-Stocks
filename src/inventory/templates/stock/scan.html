@@ -5,7 +5,7 @@
 <div class="scan mt-5 grid grid-cols-1 gap-x-12 gap-y-9 lg:grid-cols-[minmax(0,460px)_minmax(0,1fr)]">
   <section x-data="scanner" aria-label="Camera">
     <div class="scan-frame" x-show="running" x-cloak><video x-ref="video" class="size-full object-cover" playsinline muted aria-label="Camera picture"></video></div>
-    <button type="button" class="scan-start flex aspect-video w-full flex-col items-center justify-center gap-3 rounded-lg border border-dashed border-line-strong bg-canvas text-lg font-medium transition-colors duration-150 hover:bg-raised" x-show="idle" x-on:click="start">{% icon "camera" "size-8 text-accent" %}Start the camera<span class="text-base font-normal text-ink-2">Hold the label inside the frame</span></button>
+    <button type="button" class="scan-start flex min-h-56 w-full lg:min-h-64 flex-col items-center justify-center gap-3 rounded-lg border border-dashed border-line-strong bg-canvas text-lg font-medium transition-colors duration-150 hover:bg-raised" x-show="idle" x-on:click="start">{% icon "camera" "size-8 text-accent" %}Start the camera<span class="text-base font-normal text-ink-2">Hold the label inside the frame</span></button>
     <button type="button" class="btn mt-3 w-full" x-show="running" x-cloak x-on:click="end">Stop the camera</button>
     <p class="note note-warning mt-3" x-show="message" x-cloak x-text="message" role="alert"></p>
     <form class="mt-4 flex gap-2" action="{% url 'scan' %}" hx-get="{% url 'scan_find' %}" hx-target="#found" hx-indicator="#found"><input class="input h-11" name="code" x-ref="code" data-search value="{{ code }}" placeholder="Barcode or SKU" aria-label="Barcode or SKU" autocomplete="off" {% if not product %}autofocus{% endif %}><button class="btn h-11">Find</button></form>

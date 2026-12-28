@@ -14,7 +14,7 @@ from inventory.web.common import UNPROCESSABLE, AppRequest, messages_of, page, p
 from inventory.web.forms import ImportForm
 
 COLUMN_HELP = {
-    "sku": "Your own number of the product, for example BRG-1204",
+    "sku": "Your product code, for example BRG-1204",
     "name": "Name of the product",
     "category": "Name of a category that exists",
     "supplier": "Name of a supplier that exists",

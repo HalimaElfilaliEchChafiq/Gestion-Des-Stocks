@@ -327,9 +327,11 @@ def products_running_out(args: RunningOut) -> Result:
     ]
     empty = sum(row.on_hand == 0 for row in found)
     text = f"{len(found)} products run out within {args.days} days {_where(warehouse)}"
+    waiting = sum(row.on_order > 0 for row in found)
     return Result(
         f"Running out within {args.days} days",
-        f"{text}; {empty} of them are already empty." if empty else f"{text}.",
+        f"{text}{f'; {empty} of them are already empty' if empty else ''}."
+        f"{f' For {waiting} of them an order is on its way.' if waiting else ''}",
         ("sku", "product", "warehouse", "on hand", "runs out on", "on order", "order now"),
         rows,
         len(found),

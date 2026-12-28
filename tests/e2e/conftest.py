@@ -56,6 +56,8 @@ def sign_in(browser: Browser, base_url: str) -> Iterator[SignIn]:
         page.locator("[name=password]").fill(PASSWORD)
         page.get_by_role("button", name="Sign in").click()
         page.wait_for_url(f"{base_url}/")
+        # Leaving a page while a part of it still loads is reported as an error by htmx.
+        page.wait_for_load_state("networkidle")
         return page
 
     yield start
