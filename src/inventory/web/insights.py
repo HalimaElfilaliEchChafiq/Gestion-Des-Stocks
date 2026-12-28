@@ -1,5 +1,6 @@
 """Product classes, forecast quality and unusual movements."""
 
+import math
 from typing import Any
 
 from django.contrib import messages
@@ -24,6 +25,15 @@ ADVICE = {
     "CY": "Low value. A larger stock costs little.",
     "CZ": "Low value and irregular. Ask whether to keep these products.",
 }
+
+# Range of 1 - error / error of the simple method, from best to worst.
+GAIN_RANGES = (
+    ("Less than half", 0.5, math.inf),
+    ("A quarter to a half smaller", 0.25, 0.5),
+    ("Up to a quarter smaller", 0.0, 0.25),
+    ("Up to a quarter larger", -0.25, 0.0),
+    ("More than a quarter larger", -math.inf, -0.25),
+)
 
 
 @page()
@@ -73,6 +83,18 @@ def classes(request: AppRequest) -> HttpResponse:
     return render(request, "insights/classes.html", context)
 
 
+def _spread(gains: list[float]) -> list[dict[str, Any]]:
+    """How many forecasts fall in each range of gain, best first."""
+    counts = [
+        (label, sum(low <= gain < high for gain in gains)) for label, low, high in GAIN_RANGES
+    ]
+    largest = max((count for _, count in counts), default=0) or 1
+    return [
+        {"label": label, "count": count, "width": round(100 * count / largest)}
+        for label, count in counts
+    ]
+
+
 @page()
 def forecasts(request: AppRequest) -> HttpResponse:
     """How wrong the forecasts were on the last weeks, product by product."""
@@ -97,6 +119,7 @@ def forecasts(request: AppRequest) -> HttpResponse:
         "run": run,
         "better": sum(gain > 0 for gain in compared),
         "compared": len(compared),
+        "spread": _spread(compared),
         "tab": "forecasts",
     }
     return render(request, "insights/forecasts.html", context)

@@ -26,7 +26,7 @@ class Event(Enum):
     """Kinds of simulated movements."""
 
     OPENING = ("adjustment", "Opening stock")
-    RECEIPT = ("receipt", "Delivery")
+    RECEIPT = ("receipt", "")
     SALE = ("sale", "")
     ISSUE = ("issue", "Used by the workshop")
     RETURN = ("return", "Unused, box intact")

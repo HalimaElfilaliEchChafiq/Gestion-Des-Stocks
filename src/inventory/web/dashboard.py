@@ -16,7 +16,7 @@ from inventory.services import analysis
 from inventory.web.common import AppRequest, page
 
 ACTIVITY_DAYS = 60
-SHOWN_RISKS = 8
+SHOWN_RISKS = 12
 SHOWN_LINES = 6
 
 
@@ -112,6 +112,7 @@ def activity(request: AppRequest) -> HttpResponse:
         ],
         "orders": [(order, order.is_late(today)) for order in orders],
         "flags": MovementFlag.objects.count(),
-        "run": ForecastRun.objects.first(),
+        "run": (run := ForecastRun.objects.first()),
+        "has_forecast": run is not None and run.forecasts.exists(),
     }
     return render(request, "dashboard/_activity.html", context)

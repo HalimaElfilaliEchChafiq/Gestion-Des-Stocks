@@ -1,6 +1,7 @@
 """Product list, product page, forms and labels."""
 
 import io
+from collections import Counter
 from collections.abc import Iterable, Sequence
 from datetime import timedelta
 from typing import Any
@@ -50,6 +51,14 @@ AUDITED = (
     "sku", "barcode", "name", "category", "supplier", "unit_cost", "sale_price",
     "lead_time_days", "min_order_qty", "pack_size", "is_active",
 )  # fmt: skip
+URGENCIES = {
+    planning.Urgency.OUT: "Out of stock",
+    planning.Urgency.ORDER_NOW: "Order today",
+    planning.Urgency.SOON: "Order soon",
+    planning.Urgency.HEALTHY: "Healthy",
+    planning.Urgency.EXCESS: "Too much stock",
+    planning.Urgency.NO_DEMAND: "No demand",
+}
 MAX_LABELS = 60
 EAN_LENGTH = 13
 XLSX = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
@@ -72,13 +81,23 @@ def filtered(request: HttpRequest) -> QuerySet[Product]:
         products = products.filter(classification__abc=letters[0])
     if letters[-1:] in {"X", "Y", "Z"}:
         products = products.filter(classification__xyz=letters[-1])
-    if params.get("state") == "empty":
+    if params.get("state") in URGENCIES:
+        products = products.filter(pk__in=_with_urgency(params["state"]))
+    elif params.get("state") == "empty":
         products = products.filter(
             Exists(StockLevel.objects.filter(product=OuterRef("pk"), quantity=0))
         )
     key = params.get("sort", "name")
     fields = SORTS.get(key.removeprefix("-"), SORTS["name"])
     return products.order_by(*(f"-{f}" if key.startswith("-") else f for f in fields))
+
+
+def _with_urgency(state: str) -> list[int]:
+    """Products whose most urgent warehouse is in this state."""
+    first: dict[int, planning.Urgency] = {}
+    for row in analysis.replenishment():
+        first.setdefault(row.product.pk, row.advice.urgency)
+    return [pk for pk, urgency in first.items() if urgency == state]
 
 
 def with_total(products: QuerySet[Product]) -> QuerySet[Product]:
@@ -100,10 +119,12 @@ def product_list(request: AppRequest) -> HttpResponse:
     found = filtered(request).prefetch_related(Prefetch("levels", StockLevel.objects.order_by()))
     results = paginate(request, found)
     advice: dict[int, planning.Advice] = {}
+    on_order: Counter[int] = Counter()
     ids = [product.pk for product in results]
     for row in analysis.replenishment(products=ids):
         # The rows are sorted by urgency, so the first one is the one to show.
         advice.setdefault(row.product.pk, row.advice)
+        on_order[row.product.pk] += row.on_order
     rows = []
     for product in results:
         levels = {level.warehouse_id: level.quantity for level in product.levels.all()}
@@ -113,6 +134,7 @@ def product_list(request: AppRequest) -> HttpResponse:
                 "levels": [(w, levels.get(w.pk, 0)) for w in warehouses],
                 "total": sum(levels.values()),
                 "advice": advice.get(product.pk),
+                "on_order": on_order[product.pk],
             }
         )
     context: dict[str, Any] = {
@@ -127,6 +149,7 @@ def product_list(request: AppRequest) -> HttpResponse:
     context |= {
         "categories": Category.objects.all(),
         "suppliers": Supplier.objects.all(),
+        "states": URGENCIES.items(),
         "classes": [a + x for a in "ABC" for x in "XYZ"],
     }
     return render(request, "products/list.html", context)
@@ -174,16 +197,21 @@ def forecast_chart(
     today = timezone.localdate()
     first = today - timedelta(days=HISTORY_SHOWN)
     past = {first + timedelta(days=i): 0 for i in range(HISTORY_SHOWN)}
-    sales = StockMovement.objects.filter(
-        product=product,
-        warehouse=warehouse,
-        kind__in=StockMovement.DEMAND,
-        occurred_at__date__gte=first,
-    ).values_list("occurred_at", "quantity")
-    for at, quantity in sales.order_by():
-        sold_on = timezone.localdate(at)
-        if sold_on in past:
-            past[sold_on] -= quantity
+    change = dict.fromkeys([*past, today], 0)
+    movements = StockMovement.objects.filter(
+        product=product, warehouse=warehouse, occurred_at__date__gte=first
+    ).values_list("occurred_at", "kind", "quantity")
+    for at, kind, quantity in movements.order_by():
+        moved_on = timezone.localdate(at)
+        change[moved_on] += quantity
+        if kind in StockMovement.DEMAND and moved_on in past:
+            past[moved_on] -= quantity
+    # Counted back from the stock of now, so the line always ends at the number on the screen.
+    closing, shelf = row.on_hand, []
+    for moved_on in reversed(change):
+        shelf.append(closing)
+        closing -= change[moved_on]
+    past_stock = shelf[:0:-1]
     forecast: DemandForecast = row.forecast
     window = analysis.upcoming(forecast, forecast.run.history_until, today)
     mean = forecast.mean[window]
@@ -195,6 +223,8 @@ def forecast_chart(
     return {
         "past_days": [d.isoformat() for d in past],
         "past": list(past.values()),
+        "past_stock": past_stock,
+        "reorder_point": advice.reorder_point,
         "days": [(today + timedelta(days=i)).isoformat() for i in range(len(mean))],
         "mean": mean,
         "low": forecast.low[window],

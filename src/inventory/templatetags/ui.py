@@ -29,7 +29,7 @@ PILLS: dict[str, tuple[str, str]] = {
     Urgency.OUT: ("danger", "Out of stock"),
     Urgency.ORDER_NOW: ("warning", "Order today"),
     Urgency.SOON: ("info", "Order soon"),
-    Urgency.HEALTHY: ("success", "Healthy"),
+    Urgency.HEALTHY: ("plain", "Healthy"),
     Urgency.EXCESS: ("neutral", "Too much stock"),
     Urgency.NO_DEMAND: ("neutral", "No demand"),
     PurchaseOrder.Status.DRAFT: ("neutral", "Draft"),
@@ -131,7 +131,7 @@ def one_decimal(value: float | None) -> str:
 
 @register.filter
 def percent(value: float | None) -> str:
-    """0.873 becomes 87 %."""
+    """0.873 becomes 87%."""
     return "–" if value is None else f"{value:.0%}"
 
 
@@ -242,7 +242,13 @@ def change_text(change: Any) -> str:
     if not isinstance(change, list):
         return str(change)
     before, after = ("empty" if value in {None, ""} else str(value) for value in change)
-    return f"{before} to {after}"
+    return f"{before} \u2192 {after}"
+
+
+@register.filter
+def spoken(name: str) -> str:
+    """`unit_cost` becomes unit cost."""
+    return name.replace("_", " ")
 
 
 @register.filter

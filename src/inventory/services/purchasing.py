@@ -124,7 +124,7 @@ def _receive_lines(
         line = lines[pk]
         if not 0 < quantity <= line.quantity_open:
             raise ValidationError(f"{line.product}: at most {line.quantity_open} pieces are open.")
-        details = stock.Details(user, reason="Delivery", reference=order.number)
+        details = stock.Details(user, reference=order.number)
         movements.append(
             stock.record(
                 line.product,

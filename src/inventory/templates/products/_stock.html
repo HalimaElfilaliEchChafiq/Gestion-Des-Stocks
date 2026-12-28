@@ -19,7 +19,7 @@
   <section aria-labelledby="forecast-title">
     <h2 id="forecast-title">Demand and stock in {{ warehouse.name }}</h2>
     {{ chart|json_script:"forecast-data" }}
-    <div class="mt-3 h-[430px]" data-chart="forecast" data-source="forecast-data" role="img" aria-label="Past demand, forecast with an 80 % band and the expected stock. {% if row.advice.stockout_on %}The stock runs out on {{ row.advice.stockout_on|day }}.{% else %}The stock lasts longer than the forecast.{% endif %}"></div>
+    <div class="mt-3 h-[430px]" data-chart="forecast" data-source="forecast-data" role="img" aria-label="Past demand, forecast with an 80% band and the expected stock. {% if row.advice.stockout_on %}The stock runs out on {{ row.advice.stockout_on|day }}.{% else %}The stock lasts longer than the forecast.{% endif %}"></div>
   </section>
   <section aria-labelledby="advice-title">
     <h2 id="advice-title">Advice</h2>
@@ -31,12 +31,15 @@
     {% elif row.advice.urgency == "excess" %}<p class="mt-3 text-ink-2">The stock covers more than six months. Do not order, and consider a transfer or a promotion.</p>
     {% else %}<p class="mt-3 text-xl leading-snug font-semibold text-balance">{% if row.advice.order_by %}Order by {{ row.advice.order_by|day }}.{% else %}Nothing to order.{% endif %}</p><p class="mt-2 text-ink-2">{% if row.advice.stockout_on %}The shelf is empty on {{ row.advice.stockout_on|day }} without a new delivery.{% else %}The stock lasts longer than the forecast of nine weeks.{% endif %}</p>{% endif %}
     <dl class="mt-6 grid grid-cols-[1fr_auto] border-t border-line">
-      {% if chart %}<dt class="border-b border-line py-2 text-ink-2">Expected per day</dt><dd class="border-b border-line py-2 text-right font-medium">{{ row.advice.daily_demand|one_decimal }}</dd>{% endif %}
-      <dt class="border-b border-line py-2 text-ink-2">Demand until a delivery</dt><dd class="border-b border-line py-2 text-right font-medium">{{ row.advice.lead_demand|one_decimal }}</dd>
+      {% if chart %}<dt class="border-b border-line py-2 text-ink-2">Expected demand per day</dt><dd class="border-b border-line py-2 text-right font-medium">{{ row.advice.daily_demand|one_decimal }}</dd>{% endif %}
+      <dt class="border-b border-line py-2 text-ink-2">Demand in {{ row.advice.lead_days }} days <span class="text-sm text-ink-3">until a delivery ordered tomorrow</span></dt><dd class="border-b border-line py-2 text-right font-medium">{{ row.advice.lead_demand|one_decimal }}</dd>
       <dt class="border-b border-line py-2 text-ink-2">+ Safety stock <span class="text-sm text-ink-3">for a {{ row.advice.service_level|percent }} service level</span></dt><dd class="border-b border-line py-2 text-right font-medium">{{ row.advice.safety_stock|qty }}</dd>
       <dt class="border-b border-line py-2 font-medium">= Reorder point</dt><dd class="border-b border-line py-2 text-right font-semibold">{{ row.advice.reorder_point|qty }}</dd>
-      <dt class="border-b border-line py-2 text-ink-2">Economic order size</dt><dd class="border-b border-line py-2 text-right font-medium">{{ row.advice.order_quantity|qty }}</dd>
-      <dt class="py-2 text-ink-2">Usual error of a week</dt><dd class="py-2 text-right font-medium">{{ row.forecast.mae|one_decimal }}</dd>
+      {% if row.advice.needs_order %}<dt class="border-b border-line py-2 text-ink-2">+ Economic order size</dt><dd class="border-b border-line py-2 text-right font-medium">{{ row.advice.economic_quantity|qty }}</dd>
+      <dt class="border-b border-line py-2 text-ink-2">− On the shelf{% if row.on_order %} and on order{% endif %}</dt><dd class="border-b border-line py-2 text-right font-medium">{{ row.available|qty }}</dd>
+      <dt class="border-b border-line py-2 font-medium">= To order{% if product.pack_size > 1 %} <span class="text-sm font-normal text-ink-3">in packs of {{ product.pack_size|qty }}</span>{% endif %}</dt><dd class="border-b border-line py-2 text-right font-semibold">{{ row.advice.suggested_quantity|qty }}</dd>
+      {% else %}<dt class="border-b border-line py-2 text-ink-2">Usual order size</dt><dd class="border-b border-line py-2 text-right font-medium">{{ row.advice.order_quantity|qty }}</dd>{% endif %}
+      <dt class="py-2 text-ink-2">Usual error of the forecast</dt><dd class="py-2 text-right font-medium">± {{ row.forecast.mae|one_decimal }} a week</dd>
     </dl>
   </section>
 </div>

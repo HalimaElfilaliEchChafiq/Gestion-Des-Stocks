@@ -58,6 +58,31 @@ class ReplenishmentRow:
         """Cost of the suggested order."""
         return self.advice.suggested_quantity * self.product.unit_cost
 
+    @property
+    def available(self) -> int:
+        """Pieces on the shelf and pieces on the way."""
+        return self.on_hand + self.on_order
+
+    @property
+    def gap_days(self) -> int:
+        """Days with an empty shelf, or none, before a delivery ordered today arrives."""
+        if self.advice.stockout_on is None:
+            return 0
+        arrival = timezone.localdate() + timedelta(days=self.product.lead_days)
+        return max((arrival - self.advice.stockout_on).days, 0)
+
+    @property
+    def reason(self) -> str:
+        """Why it is on the list, in a few words."""
+        if self.on_hand == 0:
+            return "Empty now"
+        if self.gap_days:
+            days = "1 day" if self.gap_days == 1 else f"{self.gap_days} days"
+            return f"Empty {days} before a delivery"
+        if self.advice.needs_order:
+            return "Reorder point reached"
+        return "Reaches the reorder point soon"
+
 
 def demand_table(until: date) -> pd.DataFrame:
     """Daily demand, one column per (product, warehouse). Days without stock are missing values."""

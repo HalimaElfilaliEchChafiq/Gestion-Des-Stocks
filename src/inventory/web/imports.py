@@ -13,6 +13,20 @@ from inventory.services.permissions import Action
 from inventory.web.common import UNPROCESSABLE, AppRequest, messages_of, page, paginate
 from inventory.web.forms import ImportForm
 
+COLUMN_HELP = {
+    "sku": "Your own number of the product, for example BRG-1204",
+    "name": "Name of the product",
+    "category": "Name of a category that exists",
+    "supplier": "Name of a supplier that exists",
+    "unit_cost": "Cost of one piece, 12.50",
+    "sale_price": "Price of one piece, 19.90",
+    "barcode": "Number under the bars. The SKU is used when it is empty",
+    "quantity": "Pieces counted in the chosen warehouse. Empty: the stock stays as it is",
+    "lead_time_days": "Days until a delivery. Empty: the days of the supplier",
+    "min_order_qty": "Smallest order",
+    "pack_size": "Pieces in one pack",
+}
+
 
 @page(Action.IMPORT)
 def import_list(request: AppRequest) -> HttpResponse:
@@ -30,7 +44,10 @@ def import_list(request: AppRequest) -> HttpResponse:
     context = {
         "form": form,
         "batches": ImportBatch.objects.select_related("uploaded_by", "warehouse")[:12],
-        "columns": exporting.PRODUCT_COLUMNS,
+        "columns": [
+            (name, COLUMN_HELP[name], name in importing.REQUIRED)
+            for name in exporting.PRODUCT_COLUMNS
+        ],
     }
     status = UNPROCESSABLE if request.method == "POST" else 200
     return render(request, "imports/list.html", context, status=status)

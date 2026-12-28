@@ -24,6 +24,8 @@ PEOPLE = {
     "admin": ("Alex", "Haddon", Role.ADMIN, ()),
 }
 CHUNK = 5000
+RECENT_ORDERS = 40
+PRICE_STEP = 4  # percent
 
 
 def is_demo() -> bool:
@@ -51,6 +53,7 @@ def clear() -> None:
     ledger_triggers.create(connection)
     for model in (
         models.ForecastRun,
+        models.LedgerRequest,
         models.PurchaseOrder,
         models.StockLevel,
         models.ImportBatch,
@@ -209,10 +212,46 @@ def load(until: date, seed: int) -> dict[str, int]:
         models.StockLevel(product=products[p], warehouse=site_list[s], quantity=quantity)
         for (p, s), quantity in final.items()
     )
+    _audit_history(orders, list(products), users["nora"])
     models.AuditEntry.objects.create(
         actor=users["admin"], action=MARKER, object_type="database", changes={"seed": seed}
     )
     return {"products": len(products), "movements": len(rows), "purchase orders": len(orders)}
+
+
+def _audit_history(
+    orders: list[models.PurchaseOrder], products: list[models.Product], manager: User
+) -> None:
+    """Entries that the screens would have written for the last weeks."""
+    now = timezone.now()
+    entries = [
+        models.AuditEntry(
+            at=order.sent_at,
+            actor=manager,
+            action="sent",
+            object_type="purchase order",
+            object_id=str(order.pk),
+            object_label=str(order),
+            changes={"expected_on": str(order.expected_on)},
+        )
+        for order in orders[-RECENT_ORDERS:]
+        if order.sent_at
+    ]
+    # Every seventh product had a new purchase price some days ago.
+    for number, product in enumerate(products[::7]):
+        before = (product.unit_cost * (100 - PRICE_STEP) / 100).quantize(Decimal("0.10"))
+        entries.append(
+            models.AuditEntry(
+                at=now - timedelta(days=2 * number + 1, minutes=37 * number),
+                actor=manager,
+                action="changed",
+                object_type="product",
+                object_id=str(product.pk),
+                object_label=str(product),
+                changes={"unit_cost": [f"{before:.2f}", f"{product.unit_cost:.2f}"]},
+            )
+        )
+    models.AuditEntry.objects.bulk_create(sorted(entries, key=lambda entry: entry.at))
 
 
 def _uuid(rng: random.Random) -> str:

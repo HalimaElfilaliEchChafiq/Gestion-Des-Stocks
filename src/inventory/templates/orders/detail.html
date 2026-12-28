@@ -6,7 +6,7 @@
   <div><div class="flex items-center gap-3"><h1 class="text-2xl">{{ order.supplier.name }}</h1>{% pill order.status %}</div><p class="mt-1 text-ink-2"><span class="code">{{ order.number }}</span>, to {{ order.warehouse.name }}, created by {{ order.created_by|person }} on {{ order.created_at|day }}</p></div>
   <div class="no-print flex gap-2"><button type="button" class="btn" x-data="printer" x-on:click="run">{% icon "printer" %}Print</button>
     {% if may_receive and not receiving %}<a class="btn btn-primary" href="?receive=1">{% icon "package-plus" %}Receive delivery</a>{% endif %}
-    {% if may_edit or access.manages_orders and order.is_open %}<form method="post" action="{% url 'order_step' order.pk 'cancel' %}">{% csrf_token %}<button class="btn btn-danger">Cancel order</button></form>{% endif %}</div>
+    {% if may_edit or access.manages_orders and order.is_open %}<form method="post" action="{% url 'order_step' order.pk 'cancel' %}">{% csrf_token %}<button class="btn btn-quiet">Cancel order</button></form>{% endif %}</div>
 </header>
 <dl class="mt-6 grid grid-cols-2 border-y border-line lg:grid-cols-4">
   <div class="py-4 pr-6"><dt class="eyebrow">Value</dt><dd class="mt-1 text-xl font-semibold">{{ total|money }} {{ currency }}</dd></div>
@@ -21,7 +21,8 @@
     <td class="n">{% if may_edit %}<input class="input ml-auto h-8 w-24 text-right" type="number" min="0" name="line-{{ line.pk }}" value="{{ line.quantity_ordered }}" aria-label="Quantity of {{ line.product.name }}">{% else %}{{ line.quantity_ordered|qty }}{% endif %}</td>
     <td class="n">{{ line.quantity_received|qty }}</td><td class="n {% if line.quantity_open and order.is_open %}font-semibold{% else %}text-ink-3{% endif %}">{{ line.quantity_open|qty }}</td>
     {% if receiving and may_receive %}<td class="n"><input class="input ml-auto h-8 w-24 text-right" type="number" min="0" max="{{ line.quantity_open }}" name="line-{{ line.pk }}" value="{{ line.quantity_open }}" aria-label="Pieces of {{ line.product.name }} that arrived"></td>{% endif %}
-    <td class="n">{{ line.unit_cost|money }}</td><td class="n">{{ line.amount|money }}</td></tr>{% endfor %}</tbody></table></div>
+    <td class="n">{{ line.unit_cost|money }}</td><td class="n">{{ line.amount|money }}</td></tr>{% endfor %}</tbody>
+    <tfoot><tr class="font-semibold"><td>Total</td><td class="n">{{ ordered|qty }}</td><td class="n">{{ arrived|qty }}</td><td colspan="{% if receiving and may_receive %}3{% else %}2{% endif %}"></td><td class="n">{{ total|money }}</td></tr></tfoot></table></div>
   <div class="no-print mt-5 flex gap-2">{% if receiving and may_receive %}<button class="btn btn-primary">Record delivery</button><a class="btn btn-quiet" href="{{ order.get_absolute_url }}">Back</a>{% elif may_edit %}<button class="btn btn-primary" formaction="{% url 'order_step' order.pk 'send' %}">{% icon "send" %}Mark as sent</button><button class="btn">Save quantities</button><p class="self-center text-sm text-ink-3">StockPilot does not send e-mails: print or export the order for the supplier.</p>{% endif %}</div>
 </form>
 {% if receipts %}<section class="mt-10 max-w-3xl"><h2>Deliveries</h2><ul class="mt-2">{% for m in receipts %}<li class="flex items-center gap-3 border-b border-line py-2.5"><span class="text-ink-3">{% movement_icon m.kind %}</span><span class="min-w-0 flex-1 truncate">{{ m.product.name }}</span><span class="text-ink-3">{{ m.recorded_by|person }}, {{ m.occurred_at|moment }}</span><span class="w-14 text-right font-mono font-medium text-success">{{ m.quantity|signed }}</span></li>{% endfor %}</ul></section>{% endif %}

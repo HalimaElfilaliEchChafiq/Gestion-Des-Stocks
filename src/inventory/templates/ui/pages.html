@@ -1,9 +1,9 @@
 <div class="flex flex-wrap items-center justify-between gap-3 pt-4 text-ink-2">
   <p>{% if results.paginator.count %}{{ results.start_index|qty }} to {{ results.end_index|qty }} of {{ results.paginator.count|qty }}{% else %}0 results{% endif %}</p>
   <nav class="flex items-center gap-2" aria-label="Pages of results">
-    {% if sizes %}<span class="mr-3 hidden items-center gap-1 sm:flex">Rows
+    {% if sizes and results.paginator.count > sizes.0 %}<span class="mr-3 hidden items-center gap-1 sm:flex">Rows
       {% for number in sizes %}<a class="rounded-sm px-1.5 py-1 {% if results.paginator.per_page == number %}font-semibold text-ink{% else %}link{% endif %}" {% if results.paginator.per_page == number %}aria-current="true"{% endif %} href="{% qs size=number %}">{{ number }}</a>{% endfor %}</span>{% endif %}
-    {% if results.has_previous %}<a class="btn btn-sm" href="{% qs page=results.previous_page_number %}" rel="prev">{% icon "chevron-left" %}Previous</a>{% else %}<span class="btn btn-sm" aria-disabled="true">{% icon "chevron-left" %}Previous</span>{% endif %}
-    {% if results.has_next %}<a class="btn btn-sm" href="{% qs page=results.next_page_number %}" rel="next">Next{% icon "chevron-right" %}</a>{% else %}<span class="btn btn-sm" aria-disabled="true">Next{% icon "chevron-right" %}</span>{% endif %}
+    {% if results.paginator.num_pages > 1 %}{% if results.has_previous %}<a class="btn btn-sm" href="{% qs page=results.previous_page_number %}" rel="prev">{% icon "chevron-left" %}Previous</a>{% else %}<span class="btn btn-sm" aria-disabled="true">{% icon "chevron-left" %}Previous</span>{% endif %}
+    {% if results.has_next %}<a class="btn btn-sm" href="{% qs page=results.next_page_number %}" rel="next">Next{% icon "chevron-right" %}</a>{% else %}<span class="btn btn-sm" aria-disabled="true">Next{% icon "chevron-right" %}</span>{% endif %}{% endif %}
   </nav>
 </div>

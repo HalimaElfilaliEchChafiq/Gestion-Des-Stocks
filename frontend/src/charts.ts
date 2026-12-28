@@ -38,6 +38,8 @@ interface ForecastData {
   low: number[];
   high: number[];
   stock: number[];
+  past_stock: number[];
+  reorder_point: number;
   on_hand: number;
   today: string;
   lead_days: number;
@@ -85,8 +87,12 @@ function dayAxis(days: string[]): Record<string, unknown> {
     boundaryGap: true,
     axisTick: { show: false },
     axisLine: { lineStyle: { color: token("line-strong") } },
-    axisLabel: { color: token("ink-3"), formatter: shortDay, hideOverlap: true },
+    axisLabel: dayLabels(),
   };
+}
+
+function dayLabels(): Record<string, unknown> {
+  return { color: token("ink-3"), formatter: shortDay, hideOverlap: true };
 }
 
 function valueAxis(name: string): Record<string, unknown> {
@@ -120,31 +126,34 @@ function activity(data: ActivityData): EChartsCoreOption {
     ...base(),
     grid: { left: 44, right: 8, top: 40, bottom: 26 },
     legend: legend(),
-    xAxis: dayAxis(data.days),
-    yAxis: valueAxis("pieces per day"),
+    xAxis: { ...dayAxis(data.days), axisLabel: { ...dayLabels(), margin: 10 }, position: "bottom" },
+    yAxis: {
+      ...valueAxis("pieces per day, in above and out below"),
+      axisLabel: { color: token("ink-3"), formatter: (value: number) => number(Math.abs(value)) },
+    },
     tooltip: {
       ...(base()["tooltip"] as object),
       formatter: (points: { dataIndex: number; seriesName: string; value: number }[]) =>
         [longDay(data.days[points[0]?.dataIndex ?? 0] ?? "")]
-          .concat(points.map((p) => `${p.seriesName}: ${number(p.value)}`))
+          .concat(points.map((p) => `${p.seriesName}: ${number(Math.abs(p.value))}`))
           .join("<br>"),
     },
     series: [
       {
-        name: "Sold and used",
+        name: "Received",
         type: "bar",
-        data: data.left,
+        stack: "flow",
+        data: data.received,
         barMaxWidth: 9,
-        itemStyle: { color: token("accent"), borderRadius: [2, 2, 0, 0] },
+        itemStyle: { color: token("ochre") },
       },
       {
-        name: "Received",
-        type: "line",
-        step: "middle",
-        data: data.received,
-        symbol: "none",
-        lineStyle: { color: token("ochre"), width: 1.5 },
-        itemStyle: { color: token("ochre") },
+        name: "Sold and used",
+        type: "bar",
+        stack: "flow",
+        data: data.left.map((pieces) => -pieces),
+        barMaxWidth: 9,
+        itemStyle: { color: token("accent") },
       },
     ],
   };
@@ -175,16 +184,28 @@ function forecast(data: ForecastData): EChartsCoreOption {
     {
       xAxis: data.today,
       lineStyle: { color: token("ink-3"), type: "solid", width: 1 },
-      label: { ...label("Today", token("ink-2"), "end"), distance: 4 },
+      label: { ...label("Today", token("ink-2"), "end"), distance: 4, align: "right" },
     },
   ];
   if (data.stockout_on && days.includes(data.stockout_on)) {
     lines.push({
       xAxis: data.stockout_on,
       lineStyle: { color: danger, type: "solid", width: 1.5 },
-      label: { ...label(`Empty on ${shortDay(data.stockout_on)}`, danger, "end"), distance: 4 },
+      label: {
+        ...label(`Empty on ${shortDay(data.stockout_on)}`, danger, "end"),
+        distance: 4,
+        align: "left",
+      },
     });
   }
+  lines.push({
+    yAxis: data.reorder_point,
+    lineStyle: { color: token("ink-3"), type: "dashed", width: 1 },
+    label: {
+      ...label(`Reorder point ${number(data.reorder_point)}`, token("ink-2"), "insideEndTop"),
+      fontWeight: 500,
+    },
+  });
   return {
     ...base(),
     legend: legend({ data: ["Past demand", "Forecast", "Stock on the shelf"] }),
@@ -207,13 +228,19 @@ function forecast(data: ForecastData): EChartsCoreOption {
         const index = points[0]?.dataIndex ?? 0;
         const ahead = index - data.past.length;
         const title = longDay(days[index] ?? "");
-        if (ahead < 0) return `${title}<br>Demand: ${number(data.past[index] ?? 0)}`;
+        if (ahead < 0) {
+          return [
+            title,
+            `Demand: ${number(data.past[index] ?? 0)}`,
+            `Stock in the evening: ${number(data.past_stock[index] ?? 0)}`,
+          ].join("<br>");
+        }
         const low = number(data.low[ahead] ?? 0);
         const high = number(data.high[ahead] ?? 0);
         return [
           title,
           `Forecast: ${number(data.mean[ahead] ?? 0)} (${data.band} band ${low} to ${high})`,
-          `Expected stock: ${number(data.stock[ahead] ?? 0)}`,
+          `Expected stock in the evening: ${number(data.stock[ahead] ?? 0)}`,
         ].join("<br>");
       },
     },
@@ -255,7 +282,7 @@ function forecast(data: ForecastData): EChartsCoreOption {
         type: "line",
         xAxisIndex: 1,
         yAxisIndex: 1,
-        data: [...gap, ...data.stock],
+        data: [...data.past_stock, ...data.stock],
         symbol: "none",
         lineStyle: { color: token("ochre"), width: 2 },
         itemStyle: { color: token("ochre") },
@@ -270,10 +297,11 @@ function forecast(data: ForecastData): EChartsCoreOption {
             textBorderWidth: 3,
             fontSize: 13,
             fontWeight: 600,
-            position: "insideBottomLeft",
+            position: "insideTop",
+            lineHeight: 16,
           },
           data: [
-            [{ xAxis: data.today, name: `Delivery, ${data.lead_days} days` }, { xAxis: arrival }],
+            [{ xAxis: data.today, name: `Delivery\n${data.lead_days} days` }, { xAxis: arrival }],
           ],
         },
       },

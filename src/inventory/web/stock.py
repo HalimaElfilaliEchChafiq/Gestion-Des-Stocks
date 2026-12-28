@@ -1,6 +1,6 @@
 """Movements: the ledger, the movement dialog and the scan screen."""
 
-from datetime import date, timedelta
+from datetime import timedelta
 from typing import Any
 
 from django.contrib.auth.models import User
@@ -19,6 +19,7 @@ from inventory.web.common import (
     UNPROCESSABLE,
     AppRequest,
     active_warehouses,
+    as_date,
     chosen_warehouse,
     dialog,
     is_partial,
@@ -31,13 +32,6 @@ from inventory.web.forms import COUNT, TRANSFER, MovementForm
 from inventory.web.products import as_file
 
 EXPORT_LIMIT = 100_000
-
-
-def _date(text: str) -> date | None:
-    try:
-        return date.fromisoformat(text)
-    except ValueError:
-        return None
 
 
 def filtered(request: HttpRequest) -> QuerySet[StockMovement]:
@@ -58,9 +52,9 @@ def filtered(request: HttpRequest) -> QuerySet[StockMovement]:
             | Q(product__name__icontains=text)
             | Q(reference__icontains=text)
         )
-    if first := _date(params.get("from", "")):
+    if first := as_date(params.get("from", "")):
         movements = movements.filter(occurred_at__date__gte=first)
-    if last := _date(params.get("to", "")):
+    if last := as_date(params.get("to", "")):
         movements = movements.filter(occurred_at__date__lte=last)
     return movements
 

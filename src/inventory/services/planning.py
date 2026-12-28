@@ -70,6 +70,10 @@ class Advice:
     safety_stock: int
     reorder_point: int
     order_quantity: int
+    # Economic order size before it is rounded to packs and to the minimum order.
+    economic_quantity: int
+    # Days that the stock has to last when nothing is ordered today: delivery plus review.
+    lead_days: int
     suggested_quantity: int
     days_of_cover: float | None
     stockout_on: date | None
@@ -246,6 +250,8 @@ def advise(
         safety_stock=math.ceil(safety),
         reorder_point=reorder_point,
         order_quantity=round_to_order_terms(eoq, position.min_order_qty, position.pack_size),
+        economic_quantity=math.ceil(eoq),
+        lead_days=lead,
         suggested_quantity=suggested,
         days_of_cover=empty_after
         if empty_after is not None

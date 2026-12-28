@@ -166,11 +166,61 @@ export function components(alpine: Alpine): void {
   /** Movement form: a transfer needs a target, a correction needs a reason. */
   alpine.data("movement", () => ({
     kind: "receipt",
+    word: "",
+    quantity: 0,
+    stock: 0,
+    place: "",
+    filled: false,
     init() {
       this.read();
     },
     read() {
-      this.kind = this.$root.querySelector<HTMLInputElement>("[name=kind]:checked")?.value ?? "";
+      const kind = this.$root.querySelector<HTMLInputElement>("[name=kind]:checked");
+      this.kind = kind?.value ?? "";
+      this.word = kind?.closest<HTMLElement>("[data-verb]")?.dataset["verb"] ?? "Record";
+      const input = this.$root.querySelector<HTMLInputElement>("[name=quantity]");
+      this.filled = input?.value !== "";
+      this.quantity = Number(input?.value);
+      const field = this.$root.querySelector<HTMLElement>("[name=warehouse]");
+      const site = field instanceof HTMLSelectElement ? field.selectedOptions[0] : field;
+      this.stock = Number(site?.dataset["level"]);
+      this.place = site?.dataset["name"] ?? "";
+    },
+    /** What the button does, in full: "Receive 20 in Casablanca". */
+    get verb() {
+      if (this.kind === "count")
+        return this.filled ? `Save the count of ${this.quantity}` : "Count";
+      if (!this.quantity) return this.word;
+      return `${this.word} ${this.quantity.toLocaleString("en-GB")}`;
+    },
+    get after() {
+      if (this.kind === "count") return this.quantity;
+      const sign = this.kind === "receipt" || this.kind === "return" ? 1 : -1;
+      return this.stock + sign * this.quantity;
+    },
+    get hasResult() {
+      return this.filled && Number.isInteger(this.quantity) && this.place !== "";
+    },
+    get impossible() {
+      return this.after < 0;
+    },
+    get level() {
+      return this.stock.toLocaleString("en-GB");
+    },
+    get result() {
+      return this.impossible ? "not enough" : this.after.toLocaleString("en-GB");
+    },
+    change(step: number) {
+      const input = this.$root.querySelector<HTMLInputElement>("[name=quantity]");
+      if (!input) return;
+      input.value = String(Math.max((Number(input.value) || 0) + step, 1));
+      this.read();
+    },
+    less() {
+      this.change(-1);
+    },
+    more() {
+      this.change(1);
     },
     get isTransfer() {
       return this.kind === "transfer";
@@ -273,19 +323,6 @@ export function components(alpine: Alpine): void {
     },
   }));
 
-  alpine.data("stepper", () => ({
-    change(step: number) {
-      const input = this.$refs["quantity"] as HTMLInputElement;
-      input.value = String(Math.max((Number(input.value) || 0) + step, 1));
-    },
-    less() {
-      this.change(-1);
-    },
-    more() {
-      this.change(1);
-    },
-  }));
-
   alpine.data("assistant", () => ({
     ask(event: Event) {
       const text = (event.currentTarget as HTMLElement).dataset["question"] ?? "";
@@ -315,6 +352,29 @@ export function components(alpine: Alpine): void {
         event.preventDefault();
         (this.$refs["question"] as HTMLTextAreaElement).form?.requestSubmit();
       }
+    },
+  }));
+
+  /** File field that also takes a file from the desktop. */
+  alpine.data("drop", () => ({
+    state: "false",
+    label: "Choose a file or drop it here",
+    over() {
+      this.state = "true";
+    },
+    out() {
+      this.state = "false";
+    },
+    drop(event: DragEvent) {
+      this.out();
+      const files = event.dataTransfer?.files;
+      if (!files?.length) return;
+      (this.$refs["file"] as HTMLInputElement).files = files;
+      this.show();
+    },
+    show() {
+      const file = (this.$refs["file"] as HTMLInputElement).files?.[0];
+      this.label = file?.name ?? "Choose a file or drop it here";
     },
   }));
 

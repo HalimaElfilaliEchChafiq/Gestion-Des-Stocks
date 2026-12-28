@@ -11,8 +11,8 @@
         <button type="button" class="mb-2 flex h-9 items-center gap-2 rounded-md border border-side-2 px-2.5 text-left transition-colors duration-150 hover:bg-side-2 hover:text-side-ink" x-on:click="openPalette">
           {% icon "search" %}<span class="flex-1">Search</span><kbd class="font-mono text-xs">Ctrl K</kbd>
         </button>
-        <button type="button" class="mb-5 flex h-9 items-center gap-2 rounded-md bg-amber px-2.5 text-left font-medium text-side transition-colors duration-150 hover:bg-ochre-soft" x-on:click="openAssistant">
-          {% icon "message-circle-question-mark" %}<span class="flex-1">Ask StockPilot</span><kbd class="font-mono text-xs font-normal">Ctrl J</kbd>
+        <button type="button" class="mb-5 flex h-9 items-center gap-2 rounded-md border border-side-2 px-2.5 text-left transition-colors duration-150 hover:bg-side-2 hover:text-side-ink" x-on:click="openAssistant">
+          {% icon "message-circle-question-mark" "text-amber" %}<span class="flex-1">Ask StockPilot</span><kbd class="font-mono text-xs font-normal">Ctrl J</kbd>
         </button>
         <nav aria-label="Main" class="flex flex-col gap-4">
           {% for title, links in navigation %}

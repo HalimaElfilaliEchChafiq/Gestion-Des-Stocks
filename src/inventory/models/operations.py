@@ -4,6 +4,7 @@ from typing import Any
 
 from django.conf import settings
 from django.db import models
+from django.utils import timezone
 
 from .catalogue import Warehouse
 
@@ -28,7 +29,7 @@ class WarehouseAccess(models.Model):
 class AuditEntry(models.Model):
     """Who changed what, outside the stock ledger."""
 
-    at = models.DateTimeField(auto_now_add=True)
+    at = models.DateTimeField(default=timezone.now, editable=False)
     actor = models.ForeignKey(
         settings.AUTH_USER_MODEL, on_delete=models.PROTECT, null=True, related_name="audit_entries"
     )

@@ -20,7 +20,7 @@
   <select class="input w-auto" name="category" aria-label="Category"><option value="">All categories</option>{% for c in categories %}<option value="{{ c.pk }}" {% if request.GET.category == c.pk|slugify %}selected{% endif %}>{{ c.name }}</option>{% endfor %}</select>
   <select class="input w-auto" name="supplier" aria-label="Supplier"><option value="">All suppliers</option>{% for s in suppliers %}<option value="{{ s.pk }}" {% if request.GET.supplier == s.pk|slugify %}selected{% endif %}>{{ s.name }}</option>{% endfor %}</select>
   <select class="input w-auto" name="class" aria-label="Class"><option value="">All classes</option>{% for c in classes %}<option {% if request.GET.class == c %}selected{% endif %}>{{ c }}</option>{% endfor %}</select>
-  <select class="input w-auto" name="state" aria-label="State"><option value="">Active products</option><option value="empty" {% if request.GET.state == "empty" %}selected{% endif %}>Empty in a warehouse</option><option value="inactive" {% if request.GET.state == "inactive" %}selected{% endif %}>Inactive products</option></select>
+  <select class="input w-auto" name="state" aria-label="State"><option value="">Every state</option>{% for value, label in states %}<option value="{{ value }}" {% if request.GET.state == value %}selected{% endif %}>{{ label }}</option>{% endfor %}<option value="empty" {% if request.GET.state == "empty" %}selected{% endif %}>Empty in a warehouse</option><option value="inactive" {% if request.GET.state == "inactive" %}selected{% endif %}>Inactive products</option></select>
   {% if request.GET.sort %}<input type="hidden" name="sort" value="{{ request.GET.sort }}">{% endif %}
   <noscript><button class="btn">Filter</button></noscript>
 </form>

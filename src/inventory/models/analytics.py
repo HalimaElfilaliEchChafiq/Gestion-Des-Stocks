@@ -82,3 +82,8 @@ class MovementFlag(models.Model):
 
     def __str__(self) -> str:
         return f"{self.movement_id}: {self.score:.1f}"
+
+    @property
+    def times_usual(self) -> float:
+        """How many usual quantities fit into this one."""
+        return abs(self.movement.quantity) / max(self.typical_quantity, 1)

@@ -2,6 +2,7 @@
 
 import json
 from collections.abc import Callable, Mapping, Sequence
+from datetime import date
 from functools import wraps
 from typing import Any, Concatenate
 
@@ -70,6 +71,14 @@ def chosen_warehouse(params: QueryDict, warehouses: Sequence[Warehouse]) -> Ware
 def active_warehouses() -> list[Warehouse]:
     """Warehouses in use."""
     return list(Warehouse.objects.filter(is_active=True))
+
+
+def as_date(text: str) -> date | None:
+    """Date of a filter in the address, or None when it is empty or wrong."""
+    try:
+        return date.fromisoformat(text)
+    except ValueError:
+        return None
 
 
 def messages_of(error: ValidationError) -> str:

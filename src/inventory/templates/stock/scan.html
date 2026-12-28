@@ -2,14 +2,14 @@
 {% block title %}Scan, StockPilot{% endblock %}
 {% block content %}
 <h1>Scan</h1>
-<div class="mt-5 grid grid-cols-1 gap-x-12 gap-y-9 lg:grid-cols-[minmax(0,460px)_minmax(0,1fr)]">
+<div class="scan mt-5 grid grid-cols-1 gap-x-12 gap-y-9 lg:grid-cols-[minmax(0,460px)_minmax(0,1fr)]">
   <section x-data="scanner" aria-label="Camera">
     <div class="scan-frame" x-show="running" x-cloak><video x-ref="video" class="size-full object-cover" playsinline muted aria-label="Camera picture"></video></div>
-    <button type="button" class="flex aspect-video w-full flex-col items-center justify-center gap-3 rounded-lg border border-dashed border-line-strong bg-canvas text-lg font-medium transition-colors duration-150 hover:bg-raised" x-show="idle" x-on:click="start">{% icon "camera" "size-8 text-accent" %}Start the camera<span class="text-base font-normal text-ink-2">Hold the label inside the frame</span></button>
+    <button type="button" class="scan-start flex aspect-video w-full flex-col items-center justify-center gap-3 rounded-lg border border-dashed border-line-strong bg-canvas text-lg font-medium transition-colors duration-150 hover:bg-raised" x-show="idle" x-on:click="start">{% icon "camera" "size-8 text-accent" %}Start the camera<span class="text-base font-normal text-ink-2">Hold the label inside the frame</span></button>
     <button type="button" class="btn mt-3 w-full" x-show="running" x-cloak x-on:click="end">Stop the camera</button>
     <p class="note note-warning mt-3" x-show="message" x-cloak x-text="message" role="alert"></p>
     <form class="mt-4 flex gap-2" action="{% url 'scan' %}" hx-get="{% url 'scan_find' %}" hx-target="#found" hx-indicator="#found"><input class="input h-11" name="code" x-ref="code" data-search value="{{ code }}" placeholder="Barcode or SKU" aria-label="Barcode or SKU" autocomplete="off" {% if not product %}autofocus{% endif %}><button class="btn h-11">Find</button></form>
-    <section class="mt-9"><h2>Your movements today</h2>
+    <section class="mt-9 max-lg:hidden"><h2>Your movements today</h2>
       <ul class="mt-2">{% for m in mine %}<li class="flex items-center gap-3 border-b border-line py-2.5"><span class="text-ink-3">{% movement_icon m.kind %}</span><span class="min-w-0 flex-1 truncate">{{ m.product.name }}</span><span class="text-sm text-ink-3">{{ m.occurred_at|ago }}</span><span class="w-12 text-right font-mono font-medium">{{ m.quantity|signed }}</span></li>{% empty %}<li class="py-2 text-ink-2">Nothing yet.</li>{% endfor %}</ul></section>
   </section>
   <div id="found" class="fade" aria-live="polite">{% if product %}{% include "stock/_scanned.html" %}{% elif missing %}{% include "stock/_not_found.html" %}{% else %}<div class="empty h-full rounded-lg border border-dashed border-line-strong">{% icon "scan-barcode" %}<h2>Scan a label</h2><p>The product, its stock and the buttons appear here.</p></div>{% endif %}</div>

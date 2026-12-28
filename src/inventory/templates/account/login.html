@@ -5,8 +5,7 @@
   <main class="flex flex-col justify-center px-6 py-12 sm:px-16 xl:px-24">
     <div class="mx-auto w-full max-w-sm">
       <p class="mb-12 flex items-center gap-2.5 text-lg font-semibold"><img src="{% static 'app/logo.svg' %}" width="32" height="32" alt="">StockPilot</p>
-      <h1 class="text-2xl">Sign in</h1>
-      <p class="mt-1.5 text-ink-2">to the stock of {{ company }}</p>
+      <h1 class="text-2xl">Sign in to {{ company }}</h1>
       <form method="post" class="mt-8 space-y-5">{% csrf_token %}
         <input type="hidden" name="next" value="{{ next }}">
         {% for error in form.non_field_errors %}<div class="note note-error" role="alert">{% icon "circle-alert" %}<p>{{ error }}</p></div>{% endfor %}
@@ -17,7 +16,7 @@
   </main>
   <div class="hidden bg-side lg:block" aria-hidden="true">
     <svg class="h-full w-full" viewBox="0 0 640 720" preserveAspectRatio="xMidYMid slice" fill="none" stroke-width="2.5">
-      <g class="stroke-side-ink-2"><path d="M90 80v640M550 80v640M90 200h460M90 340h460M90 480h460M90 620h460"/></g>
+      <g class="stroke-side-ink-2"><path d="M90 -400v1520M550 -400v1520M-400 60h1440M-400 200h1440M-400 340h1440M-400 480h1440M-400 620h1440"/></g>
       <g class="stroke-side"><g class="fill-amber"><path d="M112 128h70v70h-70zM188 128h70v70h-70zM264 128h70v70h-70zM112 268h70v70h-70zM188 268h70v70h-70zM112 408h70v70h-70zM188 408h70v70h-70zM264 408h70v70h-70zM340 408h70v70h-70zM112 548h70v70h-70zM188 548h70v70h-70z"/></g><path class="fill-side-ink-2" d="M340 128h70v70h-70zM264 268h70v70h-70zM416 408h70v70h-70zM264 548h70v70h-70z"/></g>
       <g class="stroke-side-ink-2" stroke-dasharray="7 7"><path d="M417 129h68v68h-68zM341 269h68v68h-68zM417 269h68v68h-68zM341 549h68v68h-68zM417 549h68v68h-68z"/></g>
     </svg>

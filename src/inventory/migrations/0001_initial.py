@@ -705,7 +705,7 @@ class Migration(migrations.Migration):
                         auto_created=True, primary_key=True, serialize=False, verbose_name="ID"
                     ),
                 ),
-                ("at", models.DateTimeField(auto_now_add=True)),
+                ("at", models.DateTimeField(default=django.utils.timezone.now, editable=False)),
                 ("action", models.CharField(max_length=40)),
                 ("object_type", models.CharField(max_length=40)),
                 ("object_id", models.CharField(blank=True, max_length=40)),

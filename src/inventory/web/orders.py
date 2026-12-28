@@ -105,12 +105,12 @@ def board(request: AppRequest) -> HttpResponse:
             "warehouse": lines[0].warehouse,
             "rows": lines,
             "total": sum((line.value for line in lines), Decimal(0)),
-            "empty": sum(line.on_hand == 0 for line in lines),
         }
         for _, lines in sorted(grouped.items())
     ]
     context = {
         "groups": groups,
+        "suppliers": len({supplier for supplier, _ in grouped}),
         "count": len(rows),
         "total": sum((row.value for row in rows), Decimal(0)),
         "warehouses": warehouses,

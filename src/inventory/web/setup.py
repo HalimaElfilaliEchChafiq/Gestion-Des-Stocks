@@ -12,7 +12,7 @@ from django.utils import timezone
 from inventory.models import AuditEntry, Category, Supplier, Warehouse, WarehouseAccess
 from inventory.services import audit
 from inventory.services.permissions import Action, Role
-from inventory.web.common import AppRequest, dialog, is_partial, page, paginate, toast
+from inventory.web.common import AppRequest, as_date, dialog, is_partial, page, paginate, toast
 from inventory.web.forms import CategoryForm, PersonForm, SupplierForm, WarehouseForm
 
 KINDS: dict[str, tuple[type[Model], Any, Action]] = {
@@ -148,9 +148,17 @@ def person(request: AppRequest, pk: int | None = None) -> HttpResponse:
 @page(Action.VIEW_AUDIT)
 def audit_log(request: AppRequest) -> HttpResponse:
     """Who changed what, outside the stock ledger."""
+    params = request.GET
     entries = AuditEntry.objects.select_related("actor")
-    if (kind := request.GET.get("type", "")) != "":
+    if not params.get("sign_ins"):
+        entries = entries.exclude(action__in=("signed in", "signed out"))
+    if (kind := params.get("type", "")) != "":
         entries = entries.filter(object_type=kind)
+    if params.get("person", "").isdecimal():
+        entries = entries.filter(actor=int(params["person"]))
+    for name, lookup in (("from", "at__date__gte"), ("to", "at__date__lte")):
+        if moment := as_date(params.get(name, "")):
+            entries = entries.filter(**{lookup: moment})
     if text := request.GET.get("q", "").strip():
         entries = entries.filter(object_label__icontains=text)
     context: dict[str, Any] = {"results": paginate(request, entries, 50)}
@@ -159,4 +167,5 @@ def audit_log(request: AppRequest) -> HttpResponse:
     context["types"] = (
         AuditEntry.objects.order_by("object_type").values_list("object_type", flat=True).distinct()
     )
+    context["people"] = User.objects.filter(audit_entries__isnull=False).distinct()
     return render(request, "setup/audit.html", context)
