@@ -1,8 +1,56 @@
+# Start everything:            docker compose up --build
+# With a language model:       docker compose --profile assistant up --build
+# With an NVIDIA graphics card: docker compose -f docker-compose.yml -f docker-compose.gpu.yml up --build
 name: stockpilot
 
+x-app: &app
+  image: stockpilot:1.0.0
+  build: { context: ., target: runtime }
+  env_file: [{ path: .env, required: false }]
+  environment: &environment
+    DATABASE_URL: postgres://stockpilot:${POSTGRES_PASSWORD:-stockpilot-local}@db:5432/stockpilot
+    REDIS_URL: redis://redis:6379/0
+    SECRET_KEY: ${SECRET_KEY:-local-only-key-of-the-demo-on-this-computer-change-it-elsewhere}
+    HTTPS: ${HTTPS:-false}
+    ASSISTANT_PROVIDER: ${ASSISTANT_PROVIDER:-builtin}
+    ASSISTANT_BASE_URL: ${ASSISTANT_CONTAINER_URL:-http://ollama:11434}
+    ASSISTANT_MODEL: ${ASSISTANT_MODEL:-qwen3.5:4b}
+  volumes: ["media:/app/media"]
+  security_opt: ["no-new-privileges:true"]
+  cap_drop: [ALL]
+
 services:
+  web:
+    <<: *app
+    restart: unless-stopped
+    ports: ["127.0.0.1:${APP_PORT:-8280}:8280"]
+    depends_on:
+      setup: { condition: service_completed_successfully }
+      redis: { condition: service_healthy }
+    deploy: { resources: { limits: { memory: 1536m } } }
+
+  worker:
+    <<: *app
+    restart: unless-stopped
+    command: ["python", "manage.py", "run_huey"]
+    depends_on:
+      setup: { condition: service_completed_successfully }
+      redis: { condition: service_healthy }
+    healthcheck: { disable: true }
+    deploy: { resources: { limits: { memory: 3g } } }
+
+  # Creates the tables, then the demo company if the database is empty.
+  setup:
+    <<: *app
+    command: ["sh", "-c", "python manage.py migrate --no-input && python manage.py seed_demo --if-empty"]
+    depends_on:
+      db: { condition: service_healthy }
+    healthcheck: { disable: true }
+    deploy: { resources: { limits: { memory: 3g } } }
+
   db:
-    image: postgres:17-alpine
+    image: postgres:17-alpine@sha256:84962f84a57fd2e6333de040999ad81cb6497e10bbf428579955fec06c5db325
+    restart: unless-stopped
     environment:
       POSTGRES_DB: stockpilot
       POSTGRES_USER: stockpilot
@@ -16,5 +64,78 @@ services:
       retries: 20
     deploy: { resources: { limits: { memory: 1g } } }
 
+  redis:
+    image: redis:7-alpine@sha256:7f7d30b7fdd09467bac58198a1f166dd69789d348d4fe859cccb20e0cf287fbe
+    restart: unless-stopped
+    command: ["redis-server", "--save", "", "--maxmemory", "128mb", "--maxmemory-policy", "volatile-lru"]
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 3s
+      timeout: 3s
+      retries: 20
+    deploy: { resources: { limits: { memory: 192m } } }
+
+  # Optional language model for the assistant, on the processor.
+  ollama:
+    profiles: [assistant]
+    image: ollama/ollama:0.40.21@sha256:8079c3b9ed3c128e1eb2f5f59157f5ad895b7050eb8a9fcd4c06f496b282c3fd
+    restart: unless-stopped
+    volumes: ["ollama-models:/root/.ollama"]
+    healthcheck:
+      test: ["CMD", "ollama", "list"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+    deploy: { resources: { limits: { memory: 6g } } }
+
+  # Downloads the model once, then stops.
+  ollama-model:
+    profiles: [assistant]
+    image: ollama/ollama:0.40.21@sha256:8079c3b9ed3c128e1eb2f5f59157f5ad895b7050eb8a9fcd4c06f496b282c3fd
+    environment: { OLLAMA_HOST: "http://ollama:11434" }
+    entrypoint: ["ollama", "pull", "${ASSISTANT_MODEL:-qwen3.5:4b}"]
+    depends_on:
+      ollama: { condition: service_healthy }
+
+  # Removes the demo data and creates it again: docker compose run --rm data
+  data:
+    <<: *app
+    profiles: [data]
+    command: ["python", "manage.py", "seed_demo", "--reset"]
+    depends_on:
+      db: { condition: service_healthy }
+    healthcheck: { disable: true }
+
+  # Development server with the code of this folder: docker compose --profile dev up dev
+  dev:
+    <<: *app
+    profiles: [dev]
+    image: stockpilot-tools:1.0.0
+    build: { context: ., target: tools }
+    command: ["python", "manage.py", "runserver", "0.0.0.0:8280"]
+    environment:
+      <<: *environment
+      DJANGO_SETTINGS_MODULE: stockpilot.settings.dev
+    ports: ["127.0.0.1:${DEV_PORT:-8281}:8280"]
+    volumes: ["./src:/app/src", "media:/app/media"]
+    depends_on:
+      setup: { condition: service_completed_successfully }
+      redis: { condition: service_healthy }
+
+  # All tests, with PostgreSQL: docker compose run --rm test
+  test:
+    <<: *app
+    profiles: [test]
+    image: stockpilot-tools:1.0.0
+    build: { context: ., target: tools }
+    command: ["python", "-m", "pytest", "-n", "4", "-p", "no:cacheprovider"]
+    environment:
+      DJANGO_SETTINGS_MODULE: stockpilot.settings.test
+      TEST_DATABASE_URL: postgres://stockpilot:${POSTGRES_PASSWORD:-stockpilot-local}@db:5432/stockpilot
+    depends_on:
+      db: { condition: service_healthy }
+
 volumes:
   db-data:
+  media:
+  ollama-models:

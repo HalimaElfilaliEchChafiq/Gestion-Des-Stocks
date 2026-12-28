@@ -1,0 +1,25 @@
+# Adds an NVIDIA graphics card: the pretrained forecasting model and a language model for the
+# assistant. Use it together with docker-compose.yml.
+x-gpu: &gpu
+  devices: [{ driver: nvidia, count: 1, capabilities: [gpu] }]
+
+services:
+  web:
+    environment: { ASSISTANT_PROVIDER: ollama }
+
+  worker:
+    image: stockpilot-gpu:1.0.0
+    build: { context: ., target: gpu }
+    environment: { FORECAST_MODEL: chronos-2 }
+    volumes: ["forecast-models:/models"]
+    deploy: { resources: { limits: { memory: 6g }, reservations: *gpu } }
+
+  ollama:
+    profiles: !reset []
+    deploy: { resources: { reservations: *gpu } }
+
+  ollama-model:
+    profiles: !reset []
+
+volumes:
+  forecast-models:

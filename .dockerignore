@@ -1,0 +1,11 @@
+**
+!manage.py
+!pyproject.toml
+!uv.lock
+!src
+!frontend
+!tests
+**/__pycache__
+**/*.pyc
+frontend/node_modules
+src/inventory/static/app
