@@ -105,8 +105,8 @@ def test_a_refusal_needs_no_data(planned: Product) -> None:
 
 
 def test_a_sentence_without_content_is_replaced(planned: Product) -> None:
-    model = Script(call("suppliers"), Reply("Here are the suppliers:"))
-    answer = engine.ask("Which suppliers do we have?", provider=model)
+    model = Script(call("suppliers"), Reply("Here are the 5 suppliers:"))
+    answer = engine.ask("Which 5 suppliers do we have?", provider=model)
     assert answer.text == answer.results[0].summary
 
 

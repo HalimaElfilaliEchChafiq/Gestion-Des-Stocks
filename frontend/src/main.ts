@@ -48,13 +48,25 @@ async function enhance(root: ParentNode): Promise<void> {
     for (const element of charts) draw(element);
   }
 }
+
+/** A table wider than the screen can also be scrolled with the arrow keys. */
+function reachable(): void {
+  for (const area of document.querySelectorAll<HTMLElement>(".scroll-x")) {
+    if (area.scrollWidth > area.clientWidth) area.tabIndex = 0;
+    else area.removeAttribute("tabindex");
+  }
+}
+window.addEventListener("resize", reachable);
+
 document.addEventListener("htmx:load", (event) => {
+  reachable();
   void enhance((event as CustomEvent<{ elt: HTMLElement }>).detail.elt.parentElement ?? document);
 });
 
 components(Alpine);
 Alpine.start();
 void enhance(document);
+reachable();
 
 declare global {
   interface Window {

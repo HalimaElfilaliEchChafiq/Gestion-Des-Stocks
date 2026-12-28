@@ -132,7 +132,7 @@ def is_grounded(text: str, question: str, steps: list[Step]) -> bool:
 
 def _invented(text: str, question: str) -> bool:
     """True when an answer given without any data states a fact or only asks something back."""
-    if text.endswith("?") or _numbers(text) - _numbers(question):
+    if text.endswith(("?", ":")) or _numbers(text) - _numbers(question):
         return True
     names = [
         name
@@ -142,7 +142,7 @@ def _invented(text: str, question: str) -> bool:
     return any(name in text and name.casefold() not in question.casefold() for name in names)
 
 
-def _says_something(text: str, steps: list[Step]) -> bool:
+def _says_something(text: str, question: str, steps: list[Step]) -> bool:
     """False for "Here are the products:", which holds nothing of the data."""
     results = [step.result for step in steps if step.result]
     if not any(result.rows for result in results):
@@ -151,7 +151,9 @@ def _says_something(text: str, steps: list[Step]) -> bool:
         [[r.summary, r.rows, r.total] for r in results], default=str, ensure_ascii=False
     )
     values = {str(v) for r in results for row in r.rows for v in row.values() if v}
-    return bool(_numbers(data) & _numbers(text)) or any(value in text for value in values)
+    return bool(_numbers(data) & _numbers(text) - _numbers(question)) or any(
+        value in text for value in values
+    )
 
 
 def _execute(call: Call) -> Step:
@@ -208,7 +210,9 @@ def _with_model(question: str, provider: Provider, history: list[Message]) -> An
             )
     if not text and not steps and (guess := matcher.match(question)):
         steps = [_execute(guess)]
-    grounded = bool(text) and is_grounded(text, question, steps) and _says_something(text, steps)
+    grounded = (
+        bool(text) and is_grounded(text, question, steps) and _says_something(text, question, steps)
+    )
     return Answer(text if grounded else _summary(steps), steps, provider.name, grounded=grounded)
 
 
