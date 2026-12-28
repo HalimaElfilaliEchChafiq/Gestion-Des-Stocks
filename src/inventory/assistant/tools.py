@@ -4,6 +4,7 @@ The language model never sees the database and never writes SQL. It chooses one 
 and its arguments; the arguments are validated here like any other user input.
 """
 
+import re
 import unicodedata
 from collections.abc import Callable
 from dataclasses import dataclass, field
@@ -87,6 +88,10 @@ class Tool:
         parameters.pop("description", None)
         for item in parameters.get("properties", {}).values():
             item.pop("title", None)
+            # "Text or nothing" confuses small models. An argument may simply be left out.
+            if "anyOf" in item:
+                item.update(item.pop("anyOf")[0])
+                item.pop("default", None)
         return {
             "type": "function",
             "function": {
@@ -98,7 +103,9 @@ class Tool:
 
     def call(self, arguments: dict[str, Any]) -> Result:
         """Validate the arguments and run the function."""
-        given = {k: v for k, v in arguments.items() if v not in {None, ""}} if arguments else {}
+        given = (
+            {k: v for k, v in arguments.items() if v is not None and v != ""} if arguments else {}
+        )
         try:
             parsed = self.arguments.model_validate(given)
         except ValidationError as error:
@@ -128,7 +135,7 @@ def tool[A: Arguments](
 # Names given by people -----------------------------------------------------------------------
 
 
-def _plain(text: str) -> str:
+def plain(text: str) -> str:
     """Lower case without accents: people type Fes for Fès."""
     decomposed = unicodedata.normalize("NFKD", text)
     return "".join(c for c in decomposed if not unicodedata.combining(c)).casefold().strip()
@@ -137,10 +144,10 @@ def _plain(text: str) -> str:
 def _named[M: (Warehouse, Supplier, Category)](
     model: type[M], text: str | None, label: str
 ) -> M | None:
-    if not text or _plain(text) in {"all", "any", "both"}:
+    if not text or plain(text) in {"all", "any", "both"}:
         return None
-    options = {_plain(item.name): item for item in model._default_manager.all()}
-    wanted = _plain(text).removesuffix(" warehouse")
+    options = {plain(item.name): item for item in model._default_manager.all()}
+    wanted = plain(text).removesuffix(" warehouse")
     if wanted in options:
         return options[wanted]
     partial = [item for name, item in options.items() if wanted in name or name in wanted]
@@ -173,7 +180,12 @@ def _product(text: str) -> Product:
     )
     if found := exact.first():
         return found
-    matches = list(search(text)[:6])
+    matches = list(search(text)[:MAX_ROWS])
+    if len(matches) > 1:
+        # "EP 2" also finds the SKU LUB-G02: prefer names that hold every word as a word.
+        words = set(re.findall(r"\w+", plain(text)))
+        named = [p for p in matches if words <= set(re.findall(r"\w+", plain(p.name)))]
+        matches = named or matches
     if len(matches) == 1:
         return matches[0]
     if not matches:
@@ -205,9 +217,14 @@ class FindProducts(Arguments):
 
 @tool(FindProducts)
 def find_products(args: FindProducts) -> Result:
-    """Search the catalogue. Gives SKU, name, prices, supplier and total stock."""
+    """List products by words of their name or category, with prices, supplier and total stock.
+    Use it when several products may match. For the quantity, the place or the duration of the
+    stock of one product, use stock_of_product.
+    """
     found = search(args.words).annotate(stock=Sum("levels__quantity")).order_by("name")
     total = found.count()
+    if total == 1:
+        return stock_of_product(OneProduct(product=found[0].sku))
     rows = [
         {
             "sku": p.sku,
@@ -221,9 +238,7 @@ def find_products(args: FindProducts) -> Result:
     ]
     return Result(
         f"Products matching {args.words!r}",
-        f"{total} products match {args.words!r}."
-        if total != 1
-        else f"1 product matches: {rows[0]['product']}.",
+        f"{total} products match {args.words!r}.",
         ("sku", "product", "stock", "unit cost", "sale price", "supplier"),
         rows,
         total,
@@ -239,11 +254,11 @@ class OneProduct(Arguments):
 
 @tool(OneProduct)
 def stock_of_product(args: OneProduct) -> Result:
-    """Stock of one product in each warehouse: pieces on the shelf, on order, reorder point, days of
-    cover, date it runs out and quantity to order now.
+    """Stock of one product in each warehouse and how long it lasts: pieces on the shelf, on order,
+    reorder point, days of cover, date it runs out and quantity to order now.
     """
     product = _product(args.product)
-    advice = {row.warehouse.pk: row for row in analysis.replenishment(product=product)}
+    advice = {row.warehouse.pk: row for row in analysis.replenishment(products=[product.pk])}
     levels = StockLevel.objects.filter(product=product).select_related("warehouse")
     rows: list[dict[str, Any]] = []
     for level in levels:
@@ -331,7 +346,9 @@ class Suggestions(Arguments):
 
 @tool(Suggestions)
 def reorder_suggestions(args: Suggestions) -> Result:
-    """What to order today, from which supplier, how many pieces and at what cost."""
+    """What to order or buy today: products, supplier, pieces, and the cost of today's orders. This
+    only reads the advice.
+    """
     warehouse = _named(Warehouse, args.warehouse, "warehouse")
     supplier = _named(Supplier, args.supplier, "supplier")
     found = [
@@ -371,7 +388,9 @@ class OnlyWarehouse(Arguments):
 
 @tool(OnlyWarehouse)
 def excess_stock(args: OnlyWarehouse) -> Result:
-    """Products with far too much stock: more than six months of demand, or no demand at all."""
+    """Products with far too much stock: more than six months of demand, or no demand at all. Use it
+    for overstock, slow movers and money asleep on the shelves.
+    """
     warehouse = _named(Warehouse, args.warehouse, "warehouse")
     found = [
         row
@@ -407,7 +426,9 @@ class Ranking(Arguments):
     days: int = Field(default=30, ge=1, le=365, description="Length of the period that ends today")
     warehouse: str | None = WarehouseName
     category: str | None = Field(default=None, description="Only this product category")
-    by: Literal["pieces", "revenue"] = "pieces"
+    by: Literal["pieces", "revenue"] = Field(
+        default="pieces", description="Leave out unless revenue or money is asked"
+    )
     order: Literal["best", "worst"] = "best"
     limit: int = Field(default=10, ge=1, le=MAX_ROWS)
 
@@ -448,11 +469,15 @@ def best_sellers(args: Ranking) -> Result:
     first = (
         f"{top[0]['product']} is {'first' if args.order == 'best' else 'last'}" if top else "None"
     )
+    amount = "0 pieces"
+    if top:
+        revenue_first = args.by == "revenue"
+        amount = _money(top[0]["revenue"]) if revenue_first else _pieces(top[0]["pieces"])
     group = f" of {category.name}" if category else ""
     return Result(
         f"{args.order.title()} sellers, last {args.days} days",
         f"{pieces:,} pieces{group} sold {_where(warehouse)} in the last {args.days} days, "
-        f"for {_money(revenue)}. {first} with {_pieces(top[0]['pieces']) if top else '0'}.",
+        f"for {_money(revenue)}. {first} with {amount}.",
         ("sku", "product", "pieces", "revenue"),
         top,
         len(data),
@@ -469,7 +494,9 @@ class ProductPeriod(Arguments):
 
 @tool(ProductPeriod)
 def sales_of_product(args: ProductPeriod) -> Result:
-    """Pieces sold and revenue of one product over a past period, by warehouse."""
+    """Total pieces of one product sold in a past period, with revenue, by warehouse. Use it for how
+    many were sold or went out. It is not a list of lines.
+    """
     product = _product(args.product)
     totals = (
         StockMovement.objects.filter(
@@ -540,7 +567,10 @@ class Movements(Arguments):
     product: str | None = Field(default=None, description="SKU or name of one product")
     warehouse: str | None = WarehouseName
     kind: Literal["receipt", "sale", "issue", "transfer", "adjustment", "return"] | None = Field(
-        default=None, description="issue = internal use; adjustment = stock count correction"
+        default=None,
+        description="Set it whenever the question names a type: receipt = received, sale = sold, "
+        "issue = internal use, "
+        "transfer = moved between warehouses, adjustment = correction after a count",
     )
     person: str | None = Field(default=None, description="Name of the person who recorded them")
     days: int = Field(default=30, ge=1, le=365)
@@ -627,7 +657,7 @@ def purchase_orders(args: Orders) -> Result:
     shown = list(orders[:MAX_ROWS])
     rows = [
         {
-            "order": order.number,
+            "order number": order.number,
             "supplier": order.supplier.name,
             "warehouse": order.warehouse.name,
             "status": order.get_status_display(),
@@ -644,7 +674,7 @@ def purchase_orders(args: Orders) -> Result:
     return Result(
         f"Purchase orders: {args.status}",
         f"{total:,} {args.status} {noun}{origin}.",
-        ("order", "supplier", "warehouse", "status", "expected", "days late", "value"),
+        ("order number", "supplier", "warehouse", "status", "expected", "days late", "value"),
         rows,
         total,
         [order.get_absolute_url() for order in shown],
@@ -654,13 +684,17 @@ def purchase_orders(args: Orders) -> Result:
 class Value(Arguments):
     """Arguments."""
 
-    group_by: Literal["warehouse", "category", "supplier"] = "warehouse"
+    group_by: Literal["warehouse", "category", "supplier"] = Field(
+        default="warehouse", description="Leave out for the total of the company"
+    )
     warehouse: str | None = WarehouseName
 
 
 @tool(Value)
 def stock_value(args: Value) -> Result:
-    """Money tied up in stock (at cost) and number of pieces, by warehouse, category or supplier."""
+    """What the stock is worth: the total, and the value and pieces of each warehouse, category or
+    supplier, highest first. Also for questions such as which category holds the most money.
+    """
     path = {
         "warehouse": "warehouse__name",
         "category": "product__category__name",
@@ -781,7 +815,9 @@ class OneSupplier(Arguments):
 
 @tool(OneSupplier)
 def suppliers(args: OneSupplier) -> Result:
-    """Suppliers with their usual delivery time, contact and number of products."""
+    """Delivery time in days, contact and number of products of every supplier, fastest first. Call
+    it for every question about delivery times or about which supplier is fastest or slowest.
+    """
     chosen = _named(Supplier, args.supplier, "supplier")
     found = [chosen] if chosen else list(Supplier.objects.order_by("lead_time_days", "name"))
     rows = [
