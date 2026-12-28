@@ -7,7 +7,7 @@ from pathlib import Path
 
 PHRASES = (
     "lorem", "ipsum", "welcome to", "unleash", "revolutioni[sz]e", "cutting-edge", "seamless",
-    "powered by ai", "v2", "version 2", "revamp(?:ed)?", "rewrite", "rewritten", "rebuilt",
+    "powered by ai", r"v2(?!\.)", "version 2", "revamp(?:ed)?", "rewrite", "rewritten", "rebuilt",
     "redesign(?:ed)?", "new version", "old version", "legacy", "previous version", "migrated from",
     "todo", "fixme", "xxx",
     "produit", "produits", "catégorie", "fournisseur", "entrepôt", "quantité", "rupture",

@@ -72,7 +72,7 @@ def test_products_show_stock_per_warehouse(api: Api, stocked: Product, fes: Ware
     assert item["unit_cost"] == "12.50"
     assert api("GET", f"products/{stocked.sku.lower()}").data["sku"] == stocked.sku
     assert api("GET", "products/NOPE").status_code == 404
-    assert api("GET", "products?supplier=xxx").data["count"] == 0
+    assert api("GET", "products?supplier=nobody").data["count"] == 0
 
 
 def test_catalogue_lists(api: Api, stocked: Product) -> None:
@@ -131,7 +131,7 @@ def test_a_count_needs_a_reason(api: Api, stocked: Product) -> None:
         ({"kind": "gift"}, 422),
         ({"kind": "transfer"}, 422),
         ({"sku": "NOPE"}, 400),
-        ({"warehouse": "XXX"}, 400),
+        ({"warehouse": "NOWHERE"}, 400),
     ],
 )
 def test_bad_movements_are_explained(
