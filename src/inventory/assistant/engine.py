@@ -2,7 +2,8 @@
 
 The model may call functions a few times and then writes one or two sentences. Every number in
 those sentences must exist in the data that the functions returned. If one does not, or if the
-sentence repeats nothing of the data, the summary written by the function itself is shown instead.
+sentence repeats nothing of the data, the summary written by the function is shown instead. When
+the model calls no function, its text comes from memory and is never shown.
 """
 
 import json
@@ -38,6 +39,10 @@ NUDGE = (
     "leave out the arguments you are not sure about."
 )
 MARKUP = re.compile(r"^\s*(?:\||<table|<tr|```)", re.MULTILINE)
+# The model says that it may not do this. Asking again would not help.
+REFUSAL = re.compile(
+    r"\b(can only read|cannot|can't|not able|unable|only (know|answer))\b", re.IGNORECASE
+)
 NUMBER = re.compile(r"\d[\d,]*(?:\.\d+)?")
 
 
@@ -130,18 +135,6 @@ def is_grounded(text: str, question: str, steps: list[Step]) -> bool:
     return all(float(number) in known for number in _numbers(text))
 
 
-def _invented(text: str, question: str) -> bool:
-    """True when an answer given without any data states a fact or only asks something back."""
-    if text.endswith(("?", ":")) or _numbers(text) - _numbers(question):
-        return True
-    names = [
-        name
-        for model in (Warehouse, Supplier, Category)
-        for name in model.objects.values_list("name", flat=True)
-    ]
-    return any(name in text and name.casefold() not in question.casefold() for name in names)
-
-
 def _says_something(text: str, question: str, steps: list[Step]) -> bool:
     """False for "Here are the products:", which holds nothing of the data."""
     results = [step.result for step in steps if step.result]
@@ -173,6 +166,16 @@ def _summary(steps: list[Step]) -> str:
     return next((step.error for step in reversed(steps) if step.error), NOT_UNDERSTOOD)
 
 
+def _without_data(question: str, name: str) -> Answer:
+    """The model called no function: a fixed sentence, or the best guess of the matcher."""
+    if matcher.wants_a_change(question):
+        return Answer(READ_ONLY, model=name)
+    if guess := matcher.match(question):
+        steps = [_execute(guess)]
+        return Answer(_summary(steps), steps, name, grounded=False)
+    return Answer(NOT_UNDERSTOOD, model=name)
+
+
 def _with_model(question: str, provider: Provider, history: list[Message]) -> Answer:
     messages: list[Message] = [
         {"role": "system", "content": instructions()},
@@ -185,11 +188,10 @@ def _with_model(question: str, provider: Provider, history: list[Message]) -> An
     for _ in range(MAX_ROUNDS):
         reply = provider.chat(messages, schemas)
         text = clean(reply.text)
-        if not reply.calls and not steps and (not text or _invented(text, question)):
-            # Small models sometimes answer with nothing, or from memory.
-            text = ""
-            if nudged:
-                break
+        if not reply.calls and not steps:
+            # Nothing was read, so this sentence comes from memory and is never shown.
+            if nudged or REFUSAL.search(text):
+                return _without_data(question, provider.name)
             nudged = True
             messages.append({"role": "user", "content": NUDGE})
             continue
@@ -208,8 +210,8 @@ def _with_model(question: str, provider: Provider, history: list[Message]) -> An
                     "content": json.dumps(content, default=str, ensure_ascii=False),
                 }
             )
-    if not text and not steps and (guess := matcher.match(question)):
-        steps = [_execute(guess)]
+    if not steps:
+        return _without_data(question, provider.name)
     grounded = (
         bool(text) and is_grounded(text, question, steps) and _says_something(text, question, steps)
     )

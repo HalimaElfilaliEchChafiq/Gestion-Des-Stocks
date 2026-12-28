@@ -141,7 +141,7 @@ FORECAST_PROCESSES = env.int("FORECAST_PROCESSES", default=2)
 # Assistant. Provider "builtin" answers the common questions without any language model.
 ASSISTANT_PROVIDER = env.str("ASSISTANT_PROVIDER", default="builtin")
 ASSISTANT_BASE_URL = env.str("ASSISTANT_BASE_URL", default="http://127.0.0.1:11434")
-ASSISTANT_MODEL = env.str("ASSISTANT_MODEL", default="qwen3.5:9b")
+ASSISTANT_MODEL = env.str("ASSISTANT_MODEL", default="qwen3.5:4b")
 ASSISTANT_API_KEY = env.str("ASSISTANT_API_KEY", default="")
 ASSISTANT_TIMEOUT = env.int("ASSISTANT_TIMEOUT", default=90)
 

@@ -47,8 +47,7 @@ SKU = re.compile(r"\b[a-z]{3}-[a-z]\d{2,4}\b", re.IGNORECASE)
 def wants_a_change(question: str) -> bool:
     """True for a request such as "delete this product"."""
     text = plain(question)
-    first = re.sub(r"^(please|can you|could you|i want to|i want you to)\s+", "", text)
-    return bool(WRITES.match(first)) and not QUESTION_START.match(text)
+    return bool(WRITES.search(text)) and not QUESTION_START.match(text)
 
 
 def _days(text: str) -> int | None:
