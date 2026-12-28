@@ -1,10 +1,14 @@
 """Overview: what the stock is worth, what is at risk, what happened."""
 
+import hashlib
+import time
 from collections import Counter
+from collections.abc import Callable
 from datetime import timedelta
 from decimal import Decimal
 from typing import Any
 
+from django.core.cache import cache
 from django.db.models import F, Q, Sum
 from django.db.models.functions import TruncDate
 from django.http import HttpResponse
@@ -18,6 +22,9 @@ from inventory.web.common import AppRequest, page
 ACTIVITY_DAYS = 60
 SHOWN_RISKS = 12
 SHOWN_LINES = 6
+REMEMBERED_SECONDS = 600
+LONGEST_WAIT = 10  # seconds
+WAIT = 0.05
 
 
 def class_matrix(rows: list[analysis.ReplenishmentRow]) -> list[dict[str, Any]]:
@@ -48,17 +55,15 @@ def class_matrix(rows: list[analysis.ReplenishmentRow]) -> list[dict[str, Any]]:
     ]
 
 
-@page()
-def overview(request: AppRequest) -> HttpResponse:
-    """First page after the login."""
+def summary(value: Decimal) -> dict[str, Any]:
+    """Figures of the overview, from the advice for every product and warehouse."""
     rows = analysis.replenishment()
     risks = analysis.at_risk(rows)
     to_order = [row for row in rows if row.advice.needs_order]
-    value = analysis.inventory_value()
     daily_cost = sum(
         (Decimal(row.advice.daily_demand) * row.product.unit_cost for row in rows), Decimal(0)
     )
-    context = {
+    return {
         "has_forecast": bool(rows),
         "value": value,
         "risks": risks[:SHOWN_RISKS],
@@ -69,6 +74,29 @@ def overview(request: AppRequest) -> HttpResponse:
         "cover_days": value / daily_cost if daily_cost else None,
         "matrix": class_matrix(rows),
     }
+
+
+def remembered(key: str, compute: Callable[[], dict[str, Any]]) -> dict[str, Any]:
+    """Compute once and share the result between all processes. Others wait for the first one."""
+    name = f"overview:{hashlib.sha256(key.encode()).hexdigest()}"
+    for _ in range(int(LONGEST_WAIT / WAIT)):
+        found: dict[str, Any] | None = cache.get(name)
+        if found is not None:
+            return found
+        if cache.add(f"{name}:busy", 1, LONGEST_WAIT):
+            break
+        time.sleep(WAIT)
+    result = compute()
+    cache.set(name, result, REMEMBERED_SECONDS)
+    cache.delete(f"{name}:busy")
+    return result
+
+
+@page()
+def overview(request: AppRequest) -> HttpResponse:
+    """First page after the login."""
+    value, key = analysis.fingerprint()
+    context = remembered(key, lambda: summary(value)) if key else summary(value)
     return render(request, "dashboard/overview.html", context)
 
 

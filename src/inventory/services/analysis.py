@@ -10,10 +10,11 @@ import numpy as np
 import pandas as pd
 from django.conf import settings
 from django.db import transaction
-from django.db.models import F, Q, Sum
+from django.db.models import F, Q, Subquery, Sum, Value
 from django.utils import timezone
 
 from inventory.models import (
+    AuditEntry,
     DemandForecast,
     ForecastRun,
     MovementFlag,
@@ -304,6 +305,9 @@ def replenishment(
     forecasts = DemandForecast.objects.filter(
         run__status=ForecastRun.Status.DONE, product__is_active=True, warehouse__is_active=True
     )
+    if products is None:
+        # The band is only drawn on the page of one product, and reading it takes time.
+        forecasts = forecasts.defer("low", "high")
     levels = StockLevel.objects.all()
     if warehouse:
         forecasts, levels = (
@@ -363,6 +367,34 @@ def at_risk(rows: Iterable[ReplenishmentRow]) -> list[ReplenishmentRow]:
         if row.advice.stockout_on
         and row.advice.stockout_on <= today + timedelta(days=row.product.lead_days)
     ]
+
+
+def fingerprint() -> tuple[Decimal, str | None]:
+    """Value of the stock, and a text that changes with everything the advice depends on.
+
+    Movements change the newest ledger line; orders, products, suppliers and warehouses leave an
+    audit entry. Without a finished analysis there is nothing to remember, and the text is None.
+    """
+
+    def newest(model: type[StockMovement] | type[AuditEntry]) -> Subquery:
+        return Subquery(model.objects.order_by("-pk").values("pk")[:1])
+
+    worth = (
+        StockLevel.objects.order_by()
+        .annotate(everything=Value(1))
+        .values("everything")
+        .annotate(value=Sum(F("quantity") * F("product__unit_cost")))
+        .values("value")
+    )
+    run = (
+        ForecastRun.objects.filter(status=ForecastRun.Status.DONE)
+        .annotate(movement=newest(StockMovement), entry=newest(AuditEntry), value=Subquery(worth))
+        .first()
+    )
+    if run is None:
+        return inventory_value(), None
+    parts = (run.pk, run.started_at.isoformat(), run.movement, run.entry, timezone.localdate())
+    return (run.value or Decimal(0)).quantize(Decimal("0.01")), "|".join(map(str, parts))
 
 
 def inventory_value(warehouse: Warehouse | None = None) -> Decimal:

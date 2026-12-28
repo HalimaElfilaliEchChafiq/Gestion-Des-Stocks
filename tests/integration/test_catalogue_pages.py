@@ -101,7 +101,7 @@ def test_filters_and_sorting(
     make_product(name="Retired glove", is_active=False)
 
     def names(**params: Any) -> list[str]:
-        return [p.name for p in nora.get("/products/", params).context["results"]]
+        return [row["product"].name for row in nora.get("/products/", params).context["rows"]]
 
     assert names() == [stocked.name, glove.name]
     assert names(q="glove nitr") == [glove.name]

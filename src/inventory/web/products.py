@@ -116,17 +116,22 @@ def with_total(products: QuerySet[Product]) -> QuerySet[Product]:
 def product_list(request: AppRequest) -> HttpResponse:
     """Dense table with inline filters."""
     warehouses = active_warehouses()
-    found = filtered(request).prefetch_related(Prefetch("levels", StockLevel.objects.order_by()))
-    results = paginate(request, found)
+    # Only the numbers of the products are sorted. The rest is read for the visible rows.
+    results = paginate(request, filtered(request).values_list("pk", flat=True))
     weakest: dict[int, analysis.ReplenishmentRow] = {}
     on_order: Counter[int] = Counter()
-    ids = [product.pk for product in results]
+    ids = list[Any](results)
+    found = (
+        Product.objects.select_related("category", "supplier", "classification")
+        .prefetch_related(Prefetch("levels", StockLevel.objects.order_by()))
+        .in_bulk(ids)
+    )
     for row in analysis.replenishment(products=ids):
         # The rows are sorted by urgency, so the first one is the one to show.
         weakest.setdefault(row.product.pk, row)
         on_order[row.product.pk] += row.on_order
     rows = []
-    for product in results:
+    for product in (found[pk] for pk in ids):
         levels = {level.warehouse_id: level.quantity for level in product.levels.all()}
         rows.append(
             {

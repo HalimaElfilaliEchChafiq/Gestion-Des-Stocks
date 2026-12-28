@@ -1,6 +1,7 @@
 """From the advice to a received order, in the browser."""
 
 from collections.abc import Callable
+from decimal import Decimal
 from typing import Any
 
 import pytest
@@ -10,7 +11,8 @@ from django.urls import reverse
 from django.utils import timezone
 
 from inventory.models import ForecastRun, Product, PurchaseOrder, StockLevel, Warehouse
-from inventory.services import analysis, purchasing
+from inventory.services import analysis, purchasing, stock
+from inventory.web import dashboard
 
 Login = Callable[[User], Client]
 
@@ -174,3 +176,24 @@ def test_an_interrupted_analysis_does_not_block_the_next_one(nora: Client) -> No
         analysis.run()
     run.refresh_from_db()
     assert run.status == ForecastRun.Status.FAILED
+
+
+def test_the_overview_follows_every_change(
+    nora: Client, planned: Product, fes: Warehouse, manager: User
+) -> None:
+    def figures() -> tuple[str, bool]:
+        context = nora.get("/").context
+        return str(context["value"]), context["risk_count"] > 0
+
+    before = figures()
+    assert figures() == before
+    stock.record(planned, fes, stock.Kind.RECEIPT, 1000, stock.Details(manager))
+    value, _ = figures()
+    assert Decimal(value) == Decimal(before[0]) + 1000 * planned.unit_cost
+
+
+def test_figures_are_computed_once() -> None:
+    calls = []
+    first = dashboard.remembered("same", lambda: {"number": calls.append(1) or len(calls)})
+    second = dashboard.remembered("same", lambda: {"number": calls.append(1) or len(calls)})
+    assert first == second == {"number": 1}
