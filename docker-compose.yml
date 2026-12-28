@@ -14,7 +14,7 @@ x-app: &app
     HTTPS: ${HTTPS:-false}
     ASSISTANT_PROVIDER: ${ASSISTANT_PROVIDER:-builtin}
     ASSISTANT_BASE_URL: ${ASSISTANT_CONTAINER_URL:-http://ollama:11434}
-    ASSISTANT_MODEL: ${ASSISTANT_MODEL:-qwen3.5:4b}
+    ASSISTANT_MODEL: ${ASSISTANT_MODEL:-gemma4:e4b}
   volumes: ["media:/app/media"]
   security_opt: ["no-new-privileges:true"]
   cap_drop: [ALL]
@@ -86,14 +86,14 @@ services:
       interval: 5s
       timeout: 5s
       retries: 20
-    deploy: { resources: { limits: { memory: 6g } } }
+    deploy: { resources: { limits: { memory: 9g } } }
 
   # Downloads the model once, then stops.
   ollama-model:
     profiles: [assistant]
     image: ollama/ollama:0.40.21@sha256:8079c3b9ed3c128e1eb2f5f59157f5ad895b7050eb8a9fcd4c06f496b282c3fd
     environment: { OLLAMA_HOST: "http://ollama:11434" }
-    entrypoint: ["ollama", "pull", "${ASSISTANT_MODEL:-qwen3.5:4b}"]
+    entrypoint: ["ollama", "pull", "${ASSISTANT_MODEL:-gemma4:e4b}"]
     depends_on:
       ollama: { condition: service_healthy }
 
