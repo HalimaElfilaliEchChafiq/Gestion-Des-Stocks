@@ -3,7 +3,7 @@
 from django.conf import settings
 from django.urls import include, path
 
-from inventory.api import api
+from inventory.api.routes import api
 
 urlpatterns = [
     path("api/v1/", api.urls),

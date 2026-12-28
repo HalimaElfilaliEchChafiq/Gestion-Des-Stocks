@@ -2,7 +2,11 @@
 
 from pathlib import Path
 
+import django_stubs_ext
 import environ
+
+# Lets ModelForm and friends take a type parameter at run time.
+django_stubs_ext.monkeypatch()
 
 BASE_DIR = Path(__file__).resolve().parents[3]
 VAR_DIR = BASE_DIR / "var"
@@ -33,6 +37,7 @@ MIDDLEWARE = [
     "django.middleware.common.CommonMiddleware",
     "django.middleware.csrf.CsrfViewMiddleware",
     "django.contrib.auth.middleware.AuthenticationMiddleware",
+    "inventory.middleware.AccessMiddleware",
     "django.contrib.messages.middleware.MessageMiddleware",
     "django.middleware.clickjacking.XFrameOptionsMiddleware",
     "django_htmx.middleware.HtmxMiddleware",
@@ -86,6 +91,17 @@ else:
     VAR_DIR.mkdir(exist_ok=True)
     HUEY |= {"huey_class": "huey.SqliteHuey", "filename": str(VAR_DIR / "jobs.sqlite3")}
 
+# Sessions are read from Redis when it is there: one database query less on every page.
+CACHES: dict[str, dict[str, str]] = {
+    "default": {"BACKEND": "django.core.cache.backends.locmem.LocMemCache"}
+}
+if REDIS_URL:
+    CACHES["default"] = {
+        "BACKEND": "django.core.cache.backends.redis.RedisCache",
+        "LOCATION": REDIS_URL,
+    }
+    SESSION_ENGINE = "django.contrib.sessions.backends.cached_db"
+
 AUTH_PASSWORD_VALIDATORS = [
     {"NAME": f"django.contrib.auth.password_validation.{name}"}
     for name in (
@@ -128,6 +144,12 @@ ASSISTANT_BASE_URL = env.str("ASSISTANT_BASE_URL", default="http://127.0.0.1:114
 ASSISTANT_MODEL = env.str("ASSISTANT_MODEL", default="qwen3.5:9b")
 ASSISTANT_API_KEY = env.str("ASSISTANT_API_KEY", default="")
 ASSISTANT_TIMEOUT = env.int("ASSISTANT_TIMEOUT", default=90)
+
+# Bearer token that a Prometheus server sends to read /metrics. Empty: the page is closed.
+METRICS_TOKEN = env.str("METRICS_TOKEN", default="")
+
+# Requests per token of the REST API.
+API_RATE = env.str("API_RATE", default="1200/m")
 
 LOG_FORMAT = env.str("LOG_FORMAT", default="json")
 LOGGING = {

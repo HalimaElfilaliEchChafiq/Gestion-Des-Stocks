@@ -13,6 +13,9 @@ STORAGES = {
     "default": {"BACKEND": "django.core.files.storage.InMemoryStorage"},
     "staticfiles": {"BACKEND": "django.contrib.staticfiles.storage.StaticFilesStorage"},
 }
+# As in the Docker stack, where sessions come from the cache.
+SESSION_ENGINE = "django.contrib.sessions.backends.cached_db"
+METRICS_TOKEN = "metrics-token-for-tests"  # noqa: S105
 ASSISTANT_PROVIDER = "builtin"
 FORECAST_MODEL = "blend"
 FORECAST_PROCESSES = 1
