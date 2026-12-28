@@ -1,0 +1,67 @@
+/* The only place with colour values. Contrast is checked by scripts/check_contrast.py. */
+@theme static {
+  --color-*: initial;
+  --color-paper: #ffffff;
+  --color-canvas: #f3f6f4;
+  --color-raised: #e9eeeb;
+  --color-line: #dbe2de;
+  --color-line-strong: #82908a;
+  --color-ink: #13211f;
+  --color-ink-2: #41514d;
+  --color-ink-3: #5c6b66;
+  --color-side: #10292b;
+  --color-side-2: #1b3c3f;
+  --color-side-ink: #f2f7f5;
+  --color-side-ink-2: #a9c0bd;
+  --color-accent: #0b5f66;
+  --color-accent-strong: #084950;
+  --color-accent-soft: #dcecec;
+  --color-ochre: #8f5a08;
+  --color-ochre-soft: #f8ecd6;
+  --color-amber: #f3c26b;
+  --color-danger: #a92a20;
+  --color-danger-soft: #fae6e3;
+  --color-warning: #7d4c02;
+  --color-warning-soft: #faecd0;
+  --color-success: #1c653a;
+  --color-success-soft: #dff0e5;
+  --color-info: #24538f;
+  --color-info-soft: #e2ebf7;
+
+  --font-sans: "IBM Plex Sans Variable", ui-sans-serif, system-ui, "Segoe UI", sans-serif;
+  --font-mono: "IBM Plex Mono", ui-monospace, Consolas, monospace;
+
+  --text-xs: 0.75rem;
+  --text-xs--line-height: 1rem;
+  --text-sm: 0.8125rem;
+  --text-sm--line-height: 1.25rem;
+  --text-base: 0.875rem;
+  --text-base--line-height: 1.375rem;
+  --text-lg: 1rem;
+  --text-lg--line-height: 1.5rem;
+  --text-xl: 1.25rem;
+  --text-xl--line-height: 1.625rem;
+  --text-2xl: 1.75rem;
+  --text-2xl--line-height: 2.125rem;
+
+  --radius-sm: 4px;
+  --radius-md: 6px;
+  --radius-lg: 10px;
+
+  --shadow-over: 0 1px 2px rgb(19 33 31 / 0.08), 0 12px 32px rgb(19 33 31 / 0.16);
+
+  --ease-out: cubic-bezier(0.2, 0.7, 0.2, 1);
+}
+
+:root {
+  /* Product drawings */
+  --p-line: #29403d;
+  --p-paper: #ffffff;
+  --p-light: #dde8e5;
+  --p-steel: #b5c5c1;
+  --p-dark: #4b615d;
+  --p-accent: #5fa3a6;
+  --p-ochre: #e6b868;
+  --p-green: #8fbd95;
+  --p-danger: #d2796d;
+}

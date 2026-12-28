@@ -42,6 +42,17 @@ repos:
         entry: uv run python scripts/check_copy.py
         language: system
         types: [text]
+      - id: colours
+        name: colours come from the tokens
+        entry: uv run python scripts/check_colours.py
+        language: system
+        pass_filenames: false
+      - id: contrast
+        name: colour contrast
+        entry: uv run python scripts/check_contrast.py
+        language: system
+        files: tokens\.css$
+        pass_filenames: false
       - id: commit-message
         name: commit message
         entry: uv run python scripts/check_commit_message.py
