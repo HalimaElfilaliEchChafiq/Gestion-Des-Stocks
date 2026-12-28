@@ -31,3 +31,4 @@ def test_production_refuses_to_start_without_a_secret_key() -> None:
     environment = {"DATABASE_URL": "sqlite://:memory:"}
     result = check(**environment, SECRET_KEY="")
     assert result.returncode != 0
+    assert "SECRET_KEY" in result.stderr

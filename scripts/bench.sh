@@ -10,7 +10,7 @@ docker compose exec -T db sh -c 'psql -U stockpilot -tc "SELECT 1 FROM pg_databa
 docker compose run --rm --no-deps -e DATABASE_URL="$database" setup
 docker compose build test
 docker compose run --rm --no-deps -e DATABASE_URL="$database" -e DJANGO_SETTINGS_MODULE=stockpilot.settings.prod \
-  -e PYTHONPATH=/app/src:/app test python -m tests.perf.large_catalogue 10000
+  -e SECRET_KEY=only-for-the-load-test -e PYTHONPATH=/app/src:/app test python -m tests.perf.large_catalogue 10000
 docker compose run --detach --no-deps --name stockpilot-perf -e DATABASE_URL="$database" \
   -e REDIS_URL=redis://redis:6379/1 -e ALLOWED_HOSTS=stockpilot-perf -e LOG_LEVEL=WARNING web
 trap 'docker rm --force stockpilot-perf > /dev/null' EXIT

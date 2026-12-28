@@ -1,5 +1,6 @@
 **
 !manage.py
+!gunicorn.conf.py
 !pyproject.toml
 !uv.lock
 !src

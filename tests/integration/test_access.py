@@ -148,6 +148,22 @@ def test_an_admin_manages_people(
     assert entry.changes["role"] == ["Operator", "Viewer"]
 
 
+def test_a_new_password_is_recorded_and_closes_the_tokens(
+    as_user: Login, make_user: Callable[..., User], viewer: User
+) -> None:
+    token = ApiToken.objects.create(user=viewer, label="Script", prefix="sp_x", digest="x")
+    data = {
+        "first_name": "Paul", "last_name": "Reed", "username": "paul", "is_active": "on",
+        "role": "Viewer", "password": "another-pass-2",
+    }  # fmt: skip
+    answer = as_user(make_user("Admin")).post(f"/people/{viewer.pk}/", data)
+    assert answer.status_code == 204
+    token.refresh_from_db()
+    assert token.revoked_at is not None
+    changes = AuditEntry.objects.get(action="changed").changes
+    assert (changes["password"], changes["tokens_revoked"]) == ("replaced", 1)
+
+
 def test_an_admin_cannot_lock_themselves_out(
     as_user: Login, make_user: Callable[..., User]
 ) -> None:

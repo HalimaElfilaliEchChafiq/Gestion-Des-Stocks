@@ -35,7 +35,7 @@ ENV PATH=/app/.venv/bin:$PATH \
   PYTHONPATH=/app/src \
   HF_HOME=/models \
   DJANGO_SETTINGS_MODULE=stockpilot.settings.prod
-COPY manage.py ./
+COPY manage.py gunicorn.conf.py ./
 COPY src/ src/
 COPY --from=frontend /build/src/inventory/static/app/ src/inventory/static/app/
 EXPOSE 8280
@@ -62,4 +62,4 @@ RUN SECRET_KEY=only-used-to-collect-static-files python manage.py collectstatic 
 USER 10001
 HEALTHCHECK --interval=10s --timeout=4s --start-period=20s --retries=6 \
   CMD ["python", "-c", "import urllib.request as r; r.urlopen('http://127.0.0.1:8280/health/ready/', timeout=3)"]
-CMD ["gunicorn", "stockpilot.wsgi", "--bind=0.0.0.0:8280", "--workers=4", "--threads=2", "--worker-tmp-dir=/dev/shm", "--access-logfile=-"]
+CMD ["gunicorn", "stockpilot.wsgi"]

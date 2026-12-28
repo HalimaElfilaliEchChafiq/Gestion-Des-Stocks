@@ -7,6 +7,7 @@ from django.db import transaction
 from django.db.models import Count, Model, Prefetch, Q
 from django.http import Http404, HttpResponse
 from django.shortcuts import get_object_or_404, render
+from django.utils import timezone
 
 from inventory.models import AuditEntry, Category, Supplier, Warehouse, WarehouseAccess
 from inventory.services import audit
@@ -97,7 +98,13 @@ def _save_person(form: PersonForm, actor: User, *, is_new: bool) -> User:
         WarehouseAccess.objects.bulk_create(
             WarehouseAccess(user=person, warehouse=site) for site in form.cleaned_data["warehouses"]
         )
-    changes = audit.difference(before, _describe(person))
+    changes: dict[str, Any] = dict(audit.difference(before, _describe(person)))
+    if form.cleaned_data["password"] and not is_new:
+        changes |= {"password": "replaced"}
+        # Whoever knew the old password may also hold a token.
+        changes["tokens_revoked"] = person.api_tokens.filter(revoked_at=None).update(
+            revoked_at=timezone.now()
+        )
     audit.record(actor, "created" if is_new else "changed", person, {} if is_new else changes)
     return person
 
