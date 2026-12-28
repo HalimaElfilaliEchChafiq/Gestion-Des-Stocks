@@ -1,0 +1,49 @@
+default_install_hook_types: [pre-commit, commit-msg]
+repos:
+  - repo: https://github.com/pre-commit/pre-commit-hooks
+    rev: v6.0.0
+    hooks:
+      - id: end-of-file-fixer
+      - id: trailing-whitespace
+      - id: check-added-large-files
+        args: [--maxkb=1000]
+      - id: check-merge-conflict
+      - id: check-yaml
+      - id: check-toml
+  - repo: https://github.com/gitleaks/gitleaks
+    rev: v8.30.0
+    hooks:
+      - id: gitleaks
+  - repo: local
+    hooks:
+      - id: ruff-format
+        name: format
+        entry: uv run ruff format
+        language: system
+        types: [python]
+      - id: ruff
+        name: lint
+        entry: uv run ruff check
+        language: system
+        types: [python]
+      - id: mypy
+        name: types
+        entry: uv run mypy
+        language: system
+        types: [python]
+        pass_filenames: false
+      - id: no-emoji
+        name: no emoji
+        entry: uv run python scripts/check_no_emoji.py
+        language: system
+        types: [text]
+      - id: copy
+        name: wording
+        entry: uv run python scripts/check_copy.py
+        language: system
+        types: [text]
+      - id: commit-message
+        name: commit message
+        entry: uv run python scripts/check_commit_message.py
+        language: system
+        stages: [commit-msg]

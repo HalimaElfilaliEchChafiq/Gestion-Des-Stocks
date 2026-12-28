@@ -1,0 +1,57 @@
+# Local-only working files
+CLAUDE.md
+AGENTS.md
+.mission/
+.claude/
+.agents/
+skills-lock.json
+
+# Secrets
+.env
+.env.*
+!.env.example
+
+# Python
+.venv*/
+__pycache__/
+*.py[cod]
+.mypy_cache/
+.pytest_cache/
+.ruff_cache/
+.hypothesis/
+.coverage*
+htmlcov/
+coverage.xml
+mutants/
+
+# Django
+*.sqlite3
+*.sqlite3-*
+/media/
+/staticfiles/
+/var/
+*.log
+
+# Front end build
+node_modules/
+/src/inventory/static/app/
+test-results/
+playwright-report/
+
+# Data, models and videos are generated or downloaded, never committed
+/data/
+/reports/
+*.parquet
+*.joblib
+*.gguf
+*.safetensors
+*.mp4
+*.webm
+*.wav
+
+# OS and editors
+.DS_Store
+Thumbs.db
+.idea/
+.vscode/
+*.swp
