@@ -1,13 +1,24 @@
 """Products and the places and companies around them."""
 
+import re
 from decimal import Decimal
 
-from django.core.validators import FileExtensionValidator, MaxValueValidator, MinValueValidator
+from django.core.validators import (
+    FileExtensionValidator,
+    MaxValueValidator,
+    MinValueValidator,
+    RegexValidator,
+)
 from django.db import models
 from django.db.models import Q
 from django.urls import reverse
 
 ZERO = Decimal(0)
+# What a Code 128 barcode can carry.
+PRINTABLE_CODE = re.compile(r"[ -~]+")
+printable_code = RegexValidator(
+    re.compile(rf"^{PRINTABLE_CODE.pattern}$"), "Use letters without accents, digits and signs."
+)
 
 
 class Warehouse(models.Model):
@@ -75,8 +86,8 @@ class Category(models.Model):
 class Product(models.Model):
     """An article that is bought, stored and sold. It carries no quantity: see `StockLevel`."""
 
-    sku = models.CharField("SKU", max_length=24, unique=True)
-    barcode = models.CharField(max_length=32, unique=True)
+    sku = models.CharField("SKU", max_length=24, unique=True, validators=[printable_code])
+    barcode = models.CharField(max_length=32, unique=True, validators=[printable_code])
     name = models.CharField(max_length=140)
     description = models.TextField(blank=True)
     category = models.ForeignKey(Category, on_delete=models.PROTECT, related_name="products")

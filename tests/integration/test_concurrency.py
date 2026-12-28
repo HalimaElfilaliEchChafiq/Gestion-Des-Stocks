@@ -90,3 +90,14 @@ def test_orders_created_together_get_different_numbers(product, fes, supplier, m
     )
     numbers = list(PurchaseOrder.objects.values_list("number", flat=True))
     assert len(set(numbers)) == 12
+
+
+def test_the_same_transfer_and_count_sent_twice_at_once(product, fes, casa, manager):
+    stock.record(product, fes, Kind.RECEIPT, 50, stock.Details(manager))
+    move = stock.Details(manager, request_key="move")
+    in_parallel(lambda _: stock.transfer(product, fes, casa, 5, move), range(8))
+    counted = stock.Details(manager, reason="Count", request_key="count")
+    in_parallel(lambda _: stock.count(product, fes, 40, counted), range(8))
+    assert StockLevel.objects.get(warehouse=fes).quantity == 40
+    assert StockLevel.objects.get(warehouse=casa).quantity == 5
+    assert StockMovement.objects.count() == 4

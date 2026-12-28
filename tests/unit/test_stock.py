@@ -221,3 +221,32 @@ def test_ten_thousand_random_movements_keep_levels_equal_to_the_ledger(
     assert refused > 100
     assert stock.verify_ledger() == []
     assert not StockLevel.objects.filter(quantity__lt=0).exists()
+
+
+def test_a_key_never_hides_another_movement(stocked, fes, casa, manager):
+    details = stock.Details(manager, reason="Count", request_key="k")
+    stock.record(stocked, fes, Kind.RECEIPT, 3, details)
+    for other in (
+        lambda: stock.record(stocked, fes, Kind.SALE, 3, details),
+        lambda: stock.count(stocked, fes, 99, details),
+        lambda: stock.transfer(stocked, fes, casa, 3, details),
+    ):
+        with pytest.raises(stock.RepeatedKeyError):
+            other()
+    assert StockLevel.objects.get(warehouse=fes).quantity == 13
+
+
+def test_a_repeated_count_that_matched_changes_nothing(stocked, fes, manager):
+    details = stock.Details(manager, reason="Count", request_key="k")
+    assert stock.count(stocked, fes, 10, details) is None
+    stock.record(stocked, fes, Kind.SALE, 2, stock.Details(manager))
+    assert stock.count(stocked, fes, 10, details) is None
+    assert StockLevel.objects.get(warehouse=fes).quantity == 8
+
+
+def test_a_refused_request_can_be_sent_again(stocked, fes, manager):
+    details = stock.Details(manager, request_key="k")
+    with pytest.raises(stock.InsufficientStockError):
+        stock.record(stocked, fes, Kind.SALE, 12, details)
+    stock.record(stocked, fes, Kind.RECEIPT, 5, stock.Details(manager))
+    assert stock.record(stocked, fes, Kind.SALE, 12, details).balance_after == 3

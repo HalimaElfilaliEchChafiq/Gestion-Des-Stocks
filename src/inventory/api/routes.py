@@ -78,7 +78,8 @@ ERRORS = {400: s.Problem, 401: s.Problem, 403: s.Problem, 404: s.Problem, 409: s
 
 @api.exception_handler(ValidationError)
 def _refused(request: HttpRequest, error: ValidationError) -> HttpResponse:
-    status = CONFLICT if isinstance(error, stock.InsufficientStockError) else 400
+    conflicts = (stock.InsufficientStockError, stock.RepeatedKeyError)
+    status = CONFLICT if isinstance(error, conflicts) else 400
     return api.create_response(request, {"detail": " ".join(error.messages)}, status=status)
 
 
@@ -185,12 +186,16 @@ def movements(
     return found.filter(**{name: value for name, value in filters.items() if value})
 
 
-def _same(movement: StockMovement, body: s.MovementIn) -> bool:
-    return (
-        movement.product.sku.casefold() == body.sku.casefold()
-        and movement.warehouse.code.casefold() == body.warehouse.casefold()
-        and (body.kind == "count" or abs(movement.quantity) == body.quantity)
-    )
+def _key(request: ApiRequest, idempotency_key: str) -> str | None:
+    """The key belongs to the person, so nobody can probe the keys of somebody else."""
+    if not idempotency_key:
+        return None
+    return hashlib.sha256(f"{request.auth.user.pk}:{idempotency_key}".encode()).hexdigest()
+
+
+IdempotencyKey = Annotated[
+    str, Header(max_length=200, description="Repeating a request with this key records it once")
+]
 
 
 @api.post(
@@ -201,22 +206,17 @@ def _same(movement: StockMovement, body: s.MovementIn) -> bool:
 def record_movement(
     request: ApiRequest,
     body: s.MovementIn,
-    idempotency_key: Annotated[
-        str, Header(max_length=200, description="Repeating a request with this key records it once")
-    ] = "",
+    idempotency_key: IdempotencyKey = "",
 ) -> Any:
     """Record a movement. Returns one line, two for a transfer, none when a count matches."""
     request.access.require(Action.MOVE_STOCK)
     found, site = _product(body.sku), _by(Warehouse, body.warehouse)
     request.access.require_warehouses([site.pk])
-    user = request.auth.user
-    # The key belongs to the person, so nobody can probe the keys of somebody else.
-    key = hashlib.sha256(f"{user.pk}:{idempotency_key}".encode()).hexdigest()
     details = stock.Details(
-        user,
+        request.auth.user,
         reason=body.reason,
         reference=body.reference,
-        request_key=key if idempotency_key else None,
+        request_key=_key(request, idempotency_key),
     )
     lines: tuple[StockMovement | None, ...]
     if body.kind == "count":
@@ -228,9 +228,6 @@ def record_movement(
         lines = stock.transfer(found, site, target, body.quantity, details)
     else:
         lines = (stock.record(found, site, stock.Kind(body.kind), body.quantity, details),)
-    if lines[0] and not _same(lines[0], body):
-        problem = {"detail": "This Idempotency-Key was used for another movement."}
-        return Status(CONFLICT, problem)
     return Status(CREATED, [line for line in lines if line])
 
 
@@ -347,7 +344,9 @@ def cancel_order(request: ApiRequest, number: str) -> Any:
     response={200: s.OrderOut, 422: s.Problem} | ERRORS,
     tags=["Purchase orders"],
 )
-def receive_order(request: ApiRequest, number: str, body: s.DeliveryIn) -> Any:
+def receive_order(
+    request: ApiRequest, number: str, body: s.DeliveryIn, idempotency_key: IdempotencyKey = ""
+) -> Any:
     """Record a delivery. Pieces that did not arrive stay open."""
     request.access.require(Action.MOVE_STOCK)
     found = get_object_or_404(_orders(), number__iexact=number)
@@ -359,5 +358,7 @@ def receive_order(request: ApiRequest, number: str, body: s.DeliveryIn) -> Any:
         if pk is None:
             raise ValidationError(f"{line.sku} is not part of {found.number}.")
         quantities[pk] = quantities.get(pk, 0) + line.quantity
-    purchasing.receive_lines(found, quantities, request.auth.user)
+    purchasing.receive_lines(
+        found, quantities, request.auth.user, request_key=_key(request, idempotency_key)
+    )
     return _orders().get(pk=found.pk)

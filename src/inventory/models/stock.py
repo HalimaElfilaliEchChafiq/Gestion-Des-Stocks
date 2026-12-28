@@ -87,13 +87,6 @@ class StockMovement(models.Model):
         blank=True,
         related_name="movements",
     )
-    request_key = models.CharField(
-        max_length=64,
-        null=True,
-        blank=True,
-        unique=True,
-        help_text="Sent by the client so that a repeated request is recorded once.",
-    )
 
     objects = MovementQuerySet.as_manager()
 
@@ -132,3 +125,15 @@ class StockMovement(models.Model):
     def delete(self, *args: Any, **kwargs: Any) -> NoReturn:
         """Refuse."""
         raise LedgerImmutableError("Stock movements cannot be deleted. Record a correction.")
+
+
+class LedgerRequest(models.Model):
+    """A request that was already carried out, so that a repetition is not recorded twice."""
+
+    key = models.CharField(max_length=64, unique=True, help_text="Chosen by the client.")
+    digest = models.CharField(max_length=64, help_text="Hash of what was asked.")
+    movement_ids = models.JSONField(default=list)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    def __str__(self) -> str:
+        return self.key

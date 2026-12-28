@@ -7,8 +7,10 @@ from typing import Any
 import pytest
 from django.contrib.auth.models import User
 from django.test import Client
+from django.utils import timezone
 
 from inventory.models import ApiToken, Product, StockLevel, StockMovement, Supplier, Warehouse
+from inventory.services import purchasing
 from inventory.web.account import digest
 
 
@@ -55,6 +57,11 @@ def test_the_session_cookie_is_not_enough(as_user: Callable[..., Client], manage
 
 def test_a_revoked_token_stops_working(api: Api, manager: User) -> None:
     assert api("GET", "warehouses").status_code == 200
+    ApiToken.objects.update(revoked_at=timezone.now())
+    assert api("GET", "warehouses").status_code == 401
+
+
+def test_a_person_who_left_cannot_use_a_token(api: Api, manager: User) -> None:
     manager.is_active = False
     manager.save()
     assert api("GET", "warehouses").status_code == 401
@@ -216,3 +223,32 @@ def test_requests_are_limited(api: Api, stocked: Product, monkeypatch: pytest.Mo
     for throttle in routes.throttle:  # type: ignore[union-attr]
         monkeypatch.setattr(throttle, "num_requests", 2)
     assert [api("GET", "warehouses").status_code for _ in range(3)] == [200, 200, 429]
+
+
+def test_a_key_is_refused_for_another_kind(api: Api, stocked: Product) -> None:
+    key = {"Idempotency-Key": "k"}
+    assert api("POST", "movements", sale(stocked, kind="receipt"), **key).status_code == 201
+    for kind in ("sale", "return"):
+        assert api("POST", "movements", sale(stocked, kind=kind), **key).status_code == 409
+
+
+def test_a_repeated_delivery_is_recorded_once(
+    api: Api, stocked: Product, fes: Warehouse, manager: User
+) -> None:
+    order = purchasing.create_order(stocked.supplier, fes, {stocked: 10}, manager)
+    purchasing.send_order(order, manager)
+    body = {"lines": [{"sku": stocked.sku, "quantity": 5}]}
+    for _ in range(2):
+        path = f"orders/{order.number}/receive"
+        assert api("POST", path, body, **{"Idempotency-Key": "d"}).status_code == 200
+    assert StockLevel.objects.get().quantity == 15
+
+
+def test_nothing_is_ordered_for_a_closed_warehouse(
+    api: Api, stocked: Product, fes: Warehouse
+) -> None:
+    Warehouse.objects.filter(pk=fes.pk).update(is_active=False)
+    body = {"supplier": "ATL", "warehouse": "FES", "lines": [{"sku": stocked.sku, "quantity": 5}]}
+    answer = api("POST", "orders", body)
+    assert answer.status_code == 400
+    assert "closed" in answer.data["detail"]

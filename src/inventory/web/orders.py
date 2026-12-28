@@ -1,5 +1,6 @@
 """Replenishment board and purchase orders."""
 
+import uuid
 from collections import defaultdict
 from decimal import Decimal
 from typing import Any
@@ -41,7 +42,7 @@ def _create_orders(request: AppRequest) -> HttpResponse:
     pairs = [
         (int(p), int(w))
         for p, w in (x for x in picks if len(x) == 2)  # noqa: PLR2004
-        if p.isdigit() and w.isdigit()
+        if p.isdecimal() and w.isdecimal()
     ]
     products = Product.objects.select_related("supplier").in_bulk([p for p, _ in pairs])
     warehouses = Warehouse.objects.in_bulk([w for _, w in pairs])
@@ -86,7 +87,7 @@ def board(request: AppRequest) -> HttpResponse:
     warehouses = active_warehouses()
     warehouse = chosen_warehouse(request.GET, warehouses)
     level = request.GET.get("service", "")
-    fixed = int(level) / 100 if level.isdigit() and int(level) in SERVICE_LEVELS else None
+    fixed = int(level) / 100 if level.isdecimal() and int(level) in SERVICE_LEVELS else None
     everything = request.GET.get("show") == "soon"
     rows = [
         row
@@ -191,6 +192,7 @@ def detail(request: AppRequest, pk: int) -> HttpResponse:
         "may_receive": request.access.can_move_in(order.warehouse_id) and order.is_open,
         "may_edit": request.access.manages_orders and order.status == Status.DRAFT,
         "receiving": request.GET.get("receive") == "1",
+        "request_key": uuid.uuid4().hex,
     }
     return render(request, "orders/detail.html", context)
 
@@ -208,13 +210,13 @@ def _receive(request: AppRequest, order: PurchaseOrder) -> str:
     quantities = {
         int(name.removeprefix("line-")): _number(str(value) or "0")
         for name, value in request.POST.items()
-        if name.startswith("line-") and name.removeprefix("line-").isdigit()
+        if name.startswith("line-") and name.removeprefix("line-").isdecimal()
     }
     if any(quantity < 0 for quantity in quantities.values()):
         raise ValidationError("Enter whole numbers.")
-    recorded = purchasing.receive_lines(order, quantities, request.user)
-    if not recorded:
-        raise ValidationError("Enter the quantity that arrived for at least one line.")
+    recorded = purchasing.receive_lines(
+        order, quantities, request.user, request_key=request.POST.get("request_key", "")[:64]
+    )
     pieces = sum(movement.quantity for movement in recorded)
     order.refresh_from_db()
     rest = " The rest stays open." if order.is_open else " The order is complete."

@@ -32,6 +32,8 @@ def create_order(
     """Create a draft with one line per product."""
     if not quantities:
         raise ValidationError("Select at least one product.")
+    if not warehouse.is_active:
+        raise ValidationError(f"{warehouse} is closed. Choose another warehouse.")
     for product, quantity in quantities.items():
         if product.supplier_id != supplier.pk:
             raise ValidationError(f"{product} is not supplied by {supplier}.")
@@ -94,11 +96,21 @@ def send_order(order: PurchaseOrder, user: User) -> PurchaseOrder:
     return order
 
 
-@transaction.atomic
 def receive_lines(
-    order: PurchaseOrder, quantities: Mapping[int, int], user: User
+    order: PurchaseOrder,
+    quantities: Mapping[int, int],
+    user: User,
+    *,
+    request_key: str | None = None,
 ) -> list[StockMovement]:
     """Record a delivery. `quantities` maps line ids to pieces; the rest stays open."""
+    what = ("delivery", order.pk, sorted(quantities.items()))
+    return stock.once(request_key, what, lambda: _receive_lines(order, quantities, user))
+
+
+def _receive_lines(
+    order: PurchaseOrder, quantities: Mapping[int, int], user: User
+) -> list[StockMovement]:
     order = _locked(order)
     if not order.is_open:
         raise ValidationError("Only a sent order can be received.")
