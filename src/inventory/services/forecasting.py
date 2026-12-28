@@ -1,9 +1,13 @@
 """Demand forecasts with a measured error.
 
-The forecast of a product is the mean of three models that fail in different ways: a weekday
-average, exponential smoothing and one gradient-boosted model trained on all products. The error is
-measured by a rolling backtest and feeds the safety stock. On public data this blend kept more
-shelves filled than choosing the "best" model per product: see docs/adr/0004.
+Two methods can be chosen with the FORECAST_MODEL setting (docs/adr/0004):
+
+chronos-2  a pretrained time-series model, the most accurate on the public data. It needs PyTorch
+           and is fast on a graphics card.
+blend      the mean of three light models that fail in different ways: a weekday average,
+           exponential smoothing and one gradient-boosted model trained on all products.
+
+The error is measured by a rolling backtest and feeds the safety stock.
 
 Input and output are plain tables, so that the nightly job and the public-data evaluation run
 exactly the same code. A panel is a DataFrame with one row per day and one column per series.
@@ -15,7 +19,8 @@ import warnings
 from collections.abc import Callable, Sequence
 from concurrent.futures import ProcessPoolExecutor
 from dataclasses import dataclass
-from functools import partial
+from functools import lru_cache, partial
+from typing import Any
 
 import numpy as np
 import pandas as pd
@@ -28,9 +33,14 @@ AVERAGE = "weekday average"
 ETS = "AutoETS"
 BOOSTED = "LightGBM"
 BLEND = "blend"
+CHRONOS = "chronos-2"
 MEMBERS = (AVERAGE, ETS, BOOSTED)
 AVERAGE_WEEKS = 8
 MIN_HISTORY_DAYS = 8 * WEEK
+CHRONOS_SOURCE = ("amazon/chronos-2", "915ec4364a8c2ad819c5cbfaf17fb092943969b0")
+CHRONOS_CONTEXT = 512
+CHRONOS_BATCH = 256
+CHRONOS_QUANTILES = [round(0.05 * step, 2) for step in range(1, 20)]
 BAND = 0.8
 
 
@@ -141,11 +151,37 @@ def _boosted(panel: pd.DataFrame, horizon: int) -> Floats:
     return np.asarray(scaled * level[:, None], dtype="float64")
 
 
+@lru_cache(maxsize=1)
+def _chronos_pipeline() -> Any:
+    import torch  # noqa: PLC0415 - optional dependency, worker only
+    from chronos import Chronos2Pipeline  # noqa: PLC0415
+
+    return Chronos2Pipeline.from_pretrained(
+        CHRONOS_SOURCE[0],
+        revision=CHRONOS_SOURCE[1],
+        device_map="cuda" if torch.cuda.is_available() else "cpu",
+        dtype=torch.float32,
+    )
+
+
+def _pretrained(panel: pd.DataFrame, horizon: int) -> Floats:
+    """Chronos-2, without training. The mean of its quantiles stands for the expected demand."""
+    recent = panel.to_numpy(dtype="float32")[-CHRONOS_CONTEXT:]
+    quantiles, _ = _chronos_pipeline().predict_quantiles(
+        [{"target": row} for row in recent.T],
+        prediction_length=horizon,
+        quantile_levels=CHRONOS_QUANTILES,
+        batch_size=CHRONOS_BATCH,
+    )
+    return np.stack([q[0].float().cpu().numpy().mean(axis=1) for q in quantiles]).astype("float64")
+
+
 FUNCTIONS: dict[str, Callable[[pd.DataFrame, int], Floats]] = {
     NAIVE: _seasonal_naive,
     AVERAGE: _weekday_average,
     ETS: _smoothing,
     BOOSTED: _boosted,
+    CHRONOS: _pretrained,
 }
 
 
@@ -187,7 +223,8 @@ def rolling(
     `cutoffs` counts the rows that were known. Arrays are (cutoff, series, horizon).
     """
     work = partial(_predict_at, panel, horizon, tuple(names))
-    if processes > 1 and len(cutoffs) > 1:
+    # The pretrained model is loaded once and already uses the whole device.
+    if processes > 1 and len(cutoffs) > 1 and CHRONOS not in names:
         with ProcessPoolExecutor(min(processes, len(cutoffs)), initializer=_limit_threads) as pool:
             parts = list(pool.map(work, cutoffs))
     else:
@@ -242,7 +279,9 @@ class Forecast:
     error_std: Floats
 
 
-def forecast(panel: pd.DataFrame, horizon: int, windows: int = 8, processes: int = 1) -> Forecast:
+def forecast(
+    panel: pd.DataFrame, horizon: int, model: str = BLEND, windows: int = 8, processes: int = 1
+) -> Forecast:
     """Forecast the future and measure the error of the same method on the last weeks."""
     if len(panel) < MIN_HISTORY_DAYS:
         raise ValueError(f"At least {MIN_HISTORY_DAYS} days of history are needed.")
@@ -252,11 +291,11 @@ def forecast(panel: pd.DataFrame, horizon: int, windows: int = 8, processes: int
         for back in range(windows)
         if (cutoff := len(panel) - test_days - WEEK * back) >= MIN_HISTORY_DAYS - test_days
     ]
-    backtest = rolling(panel, cutoffs, test_days, processes=processes)
+    backtest = rolling(panel, cutoffs, test_days, (NAIVE, model), processes)
     actual = actuals(panel, cutoffs, test_days)
     errors = {name: weekly_errors(values, actual) for name, values in backtest.items()}
-    mean = predict(panel, horizon, (BLEND,))[BLEND]
-    daily = np.moveaxis(actual - backtest[BLEND], 1, 0).reshape(panel.shape[1], -1)
+    mean = predict(panel, horizon, (model,))[model]
+    daily = np.moveaxis(actual - backtest[model], 1, 0).reshape(panel.shape[1], -1)
     tail = (1 - BAND) / 2
     with warnings.catch_warnings():
         warnings.simplefilter("ignore", RuntimeWarning)
@@ -265,7 +304,7 @@ def forecast(panel: pd.DataFrame, horizon: int, windows: int = 8, processes: int
         mean=mean,
         low=np.maximum(mean + np.minimum(below, 0)[:, None], 0.0),
         high=mean + np.maximum(above, 0)[:, None],
-        mae=np.nan_to_num(mean_absolute(errors[BLEND])),
+        mae=np.nan_to_num(mean_absolute(errors[model])),
         naive_mae=np.nan_to_num(mean_absolute(errors[NAIVE])),
-        error_std=daily_error_std(errors[BLEND]),
+        error_std=daily_error_std(errors[model]),
     )

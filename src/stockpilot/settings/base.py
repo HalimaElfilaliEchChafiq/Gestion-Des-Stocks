@@ -118,6 +118,8 @@ COMPANY_NAME = env.str("COMPANY_NAME", default="Norda Supply")
 CURRENCY = env.str("CURRENCY", default="MAD")
 IMPORT_MAX_BYTES = 5 * 1024 * 1024
 IMPORT_MAX_ROWS = 5000
+# "blend" runs everywhere; "chronos-2" needs the pretrained extra (docs/adr/0004).
+FORECAST_MODEL = env.str("FORECAST_MODEL", default="blend")
 FORECAST_PROCESSES = env.int("FORECAST_PROCESSES", default=2)
 
 # Assistant. Provider "builtin" answers the common questions without any language model.

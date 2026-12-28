@@ -8,35 +8,24 @@ never pretrained.
 import time
 
 import numpy as np
+import pandas as pd
 import torch
 
 from evaluation.backtest import HORIZON, origins, save
 from evaluation.data import daily_sales
+from inventory.services import forecasting
 from inventory.services.forecasting import Floats
 
-CHRONOS = ("amazon/chronos-2", "915ec4364a8c2ad819c5cbfaf17fb092943969b0")
 TIMESFM = ("google/timesfm-2.5-200m-pytorch", "1d952420fba87f3c6dee4f240de0f1a0fbc790e3")
-CONTEXT = 512
-BATCH = 256
-QUANTILES = [round(0.05 * step, 2) for step in range(1, 20)]
+CONTEXT = forecasting.CHRONOS_CONTEXT
+BATCH = forecasting.CHRONOS_BATCH
 
 
 def chronos(panel: Floats, cutoffs: list[int]) -> Floats:
-    """Chronos-2. The mean of its 19 quantiles stands for the expected demand."""
-    from chronos import Chronos2Pipeline
-
-    device = "cuda" if torch.cuda.is_available() else "cpu"
-    pipeline = Chronos2Pipeline.from_pretrained(
-        CHRONOS[0], revision=CHRONOS[1], device_map=device, dtype=torch.float32
-    )
-    result = []
-    for cutoff in cutoffs:
-        inputs = [{"target": row} for row in panel[max(0, cutoff - CONTEXT) : cutoff].T]
-        quantiles, _ = pipeline.predict_quantiles(
-            inputs, prediction_length=HORIZON, quantile_levels=QUANTILES, batch_size=BATCH
-        )
-        result.append(np.stack([q[0].float().cpu().numpy().mean(axis=1) for q in quantiles]))
-    return np.maximum(np.stack(result), 0)
+    """Chronos-2, with the same function as the product."""
+    table = pd.DataFrame(panel)
+    names = (forecasting.CHRONOS,)
+    return forecasting.rolling(table, cutoffs, HORIZON, names)[forecasting.CHRONOS]
 
 
 def timesfm(panel: Floats, cutoffs: list[int]) -> Floats:

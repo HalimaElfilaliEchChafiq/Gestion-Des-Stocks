@@ -21,6 +21,7 @@ class ForecastRun(models.Model):
     finished_at = models.DateTimeField(null=True, blank=True)
     history_until = models.DateField()
     horizon_days = models.PositiveSmallIntegerField()
+    model = models.CharField(max_length=40)
     series_count = models.PositiveIntegerField(default=0)
     beats_naive_share = models.FloatField(null=True, blank=True)
     message = models.CharField(max_length=240, blank=True)

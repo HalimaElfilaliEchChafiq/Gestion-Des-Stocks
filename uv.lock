@@ -2348,6 +2348,13 @@ dependencies = [
     { name = "whitenoise", extra = ["brotli"] },
 ]
 
+[package.optional-dependencies]
+pretrained = [
+    { name = "chronos-forecasting" },
+    { name = "torch", version = "2.16.0", source = { registry = "https://pypi.org/simple" }, marker = "sys_platform == 'darwin'" },
+    { name = "torch", version = "2.16.0+cu132", source = { registry = "https://download.pytorch.org/whl/cu132" }, marker = "sys_platform != 'darwin'" },
+]
+
 [package.dev-dependencies]
 dev = [
     { name = "bandit" },
@@ -2379,6 +2386,7 @@ foundation = [
 
 [package.metadata]
 requires-dist = [
+    { name = "chronos-forecasting", marker = "extra == 'pretrained'" },
     { name = "django", specifier = ">=5.2,<5.3" },
     { name = "django-environ" },
     { name = "django-htmx" },
@@ -2400,9 +2408,12 @@ requires-dist = [
     { name = "segno" },
     { name = "statsforecast" },
     { name = "structlog" },
+    { name = "torch", marker = "sys_platform == 'darwin' and extra == 'pretrained'" },
+    { name = "torch", marker = "sys_platform != 'darwin' and extra == 'pretrained'", index = "https://download.pytorch.org/whl/cu132" },
     { name = "tzdata" },
     { name = "whitenoise", extras = ["brotli"] },
 ]
+provides-extras = ["pretrained"]
 
 [package.metadata.requires-dev]
 dev = [

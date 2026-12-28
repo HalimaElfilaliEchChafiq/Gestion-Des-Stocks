@@ -56,6 +56,18 @@ def interval(values: fc.Floats, seed: int = 5) -> list[float]:
     return [round(float(x), 4) for x in np.quantile(values[picks].mean(axis=1), [0.025, 0.975])]
 
 
+def fill_interval(result: sim.Outcome, reference: sim.Outcome | None = None) -> list[float]:
+    """95 % bootstrap interval over products of the fill rate, or of its gain on a reference."""
+    picks = np.random.default_rng(5).integers(0, PRODUCTS, (BOOTSTRAPS, PRODUCTS))
+
+    def rates(outcome: sim.Outcome) -> fc.Floats:
+        lost, wanted = outcome.lost.mean(axis=0), outcome.wanted.mean(axis=0)
+        return np.asarray(1 - lost[picks].sum(axis=1) / wanted[picks].sum(axis=1))
+
+    values = rates(result) - (rates(reference) if reference else 0.0)
+    return [round(float(x), 4) for x in np.quantile(values, [0.025, 0.975])]
+
+
 def accuracy(rows: list[int]) -> Rows:
     """Error of every model over the given origins."""
     panel, _, _ = daily_sales()
@@ -185,6 +197,8 @@ def replay(world: sim.World, seeds: int, factor: float, *, all_models: bool) -> 
                 "interval": [round(100 * x, 2) for x in interval(empty)],
                 "difference_interval": [round(100 * x, 2) for x in interval(empty - base_empty)],
                 "fill_rate": round(result.fill_rate, 4),
+                "fill_interval": fill_interval(result),
+                "fill_difference_interval": fill_interval(result, reference),
                 "orders": round(float(result.orders.sum(axis=1).mean())),
                 "seed_std": round(100 * float(result.empty.mean(axis=1).std(ddof=1)), 3),
             }
@@ -263,6 +277,7 @@ def main() -> None:
         text.append(
             f"{r['policy']:44} empty days per 100: {r['empty_days_per_100']:5.2f} {r['interval']}"
             f"  vs fixed {r['difference_interval']}  fill rate {r['fill_rate']:.1%}"
+            f" {r['fill_interval']} vs fixed {r['fill_difference_interval']}"
             f"  orders {r['orders']}"
         )
     (folder / f"{args.period}.txt").write_text("\n".join(text) + "\n", encoding="utf8")

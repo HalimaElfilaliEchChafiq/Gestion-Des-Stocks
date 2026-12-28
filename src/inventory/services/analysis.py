@@ -162,7 +162,9 @@ def run() -> ForecastRun:
     """Execute the whole analysis and store the result."""
     today = timezone.localdate()
     until = today - timedelta(days=1)
-    record = ForecastRun.objects.create(history_until=until, horizon_days=HORIZON_DAYS)
+    record = ForecastRun.objects.create(
+        history_until=until, horizon_days=HORIZON_DAYS, model=settings.FORECAST_MODEL
+    )
     try:
         _run(record, until)
     except Exception as error:
@@ -182,17 +184,20 @@ def _run(record: ForecastRun, until: date) -> None:
             f"{len(demand)} days of history; at least {forecasting.MIN_HISTORY_DAYS} are needed."
         )
     result = forecasting.forecast(
-        cap_exceptions(demand), HORIZON_DAYS, processes=settings.FORECAST_PROCESSES
+        cap_exceptions(demand),
+        HORIZON_DAYS,
+        settings.FORECAST_MODEL,
+        processes=settings.FORECAST_PROCESSES,
     )
     costs = dict(Product.objects.values_list("pk", "unit_cost"))
     classes = classify(demand, costs)
     flags = find_unusual_movements(until)
-    pairs = [(int(p), int(w)) for p, w in demand.columns.to_flat_index()]
+    pairs = np.array(demand.columns.to_list(), dtype=int).reshape(-1, 2).tolist()
     forecasts = [
         DemandForecast(
             run=record,
-            product_id=int(product),
-            warehouse_id=int(warehouse),
+            product_id=product,
+            warehouse_id=warehouse,
             mae=float(result.mae[i]),
             naive_mae=float(result.naive_mae[i]),
             error_std=float(result.error_std[i]),
@@ -312,4 +317,5 @@ def inventory_value(warehouse: Warehouse | None = None) -> Decimal:
     values = levels.annotate(value=F("quantity") * F("product__unit_cost")).values_list(
         "value", flat=True
     )
-    return sum(values, Decimal(0))
+    # SQLite returns more decimals than money has.
+    return sum(values, Decimal(0)).quantize(Decimal("0.01"))

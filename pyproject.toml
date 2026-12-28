@@ -32,6 +32,10 @@ dependencies = [
   "whitenoise[brotli]",
 ]
 
+[project.optional-dependencies]
+# Chronos-2 forecasts. PyTorch is large, so the default installation leaves it out.
+pretrained = ["chronos-forecasting", "torch"]
+
 [dependency-groups]
 dev = [
   "bandit",

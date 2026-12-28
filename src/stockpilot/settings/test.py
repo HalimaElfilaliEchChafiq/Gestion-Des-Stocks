@@ -14,4 +14,5 @@ STORAGES = {
     "staticfiles": {"BACKEND": "django.contrib.staticfiles.storage.StaticFilesStorage"},
 }
 ASSISTANT_PROVIDER = "builtin"
+FORECAST_MODEL = "blend"
 FORECAST_PROCESSES = 1
