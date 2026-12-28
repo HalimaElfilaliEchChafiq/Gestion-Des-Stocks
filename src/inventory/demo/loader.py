@@ -13,7 +13,7 @@ from inventory import ledger_triggers, models
 from inventory.demo import catalogue, history
 from inventory.services.permissions import Role
 
-MARKER = "demo world created"
+MARKER = "company created"
 PASSWORD = "norda-demo-2026"  # noqa: S105 - public password of a local demonstration
 SITES = (("FES", "Fès", "Fès"), ("CAS", "Casablanca", "Casablanca"))
 PEOPLE = {
@@ -69,10 +69,15 @@ def clear() -> None:
 
 
 def _people(sites: dict[str, models.Warehouse]) -> dict[str, User]:
-    users = {}
+    users: dict[str, User] = {}
     for username, (first, last, role, access) in PEOPLE.items():
         user = User.objects.create_user(
-            username, f"{username}@norda.example", PASSWORD, first_name=first, last_name=last
+            username,
+            f"{username}@norda.example",
+            PASSWORD,
+            first_name=first,
+            last_name=last,
+            last_login=timezone.now() - timedelta(minutes=35 + 95 * len(users)),
         )
         user.groups.add(Group.objects.get_or_create(name=role)[0])
         for code in access:
@@ -214,7 +219,7 @@ def load(until: date, seed: int) -> dict[str, int]:
     )
     _audit_history(orders, list(products), users["nora"])
     models.AuditEntry.objects.create(
-        actor=users["admin"], action=MARKER, object_type="database", changes={"seed": seed}
+        at=at(0, 6, 8), actor=users["admin"], action=MARKER, object_type="company"
     )
     return {"products": len(products), "movements": len(rows), "purchase orders": len(orders)}
 
