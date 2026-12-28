@@ -157,6 +157,8 @@ def transfer(
         raise ValidationError("Choose two different warehouses.")
     _check_quantity(quantity)
     _check_time(details.occurred_at)
+    if known := _already_recorded(details):
+        return known, StockMovement.objects.exclude(pk=known.pk).get(transfer_id=known.transfer_id)
     with transaction.atomic():
         levels = _lock(product.pk, [source.pk, target.pk])
         transfer_id = uuid.uuid4()
@@ -178,6 +180,8 @@ def count(
         raise ValidationError(f"Enter a quantity between 0 and {MAX_QUANTITY:,}.")
     if not details.reason.strip():
         raise ValidationError("Give the reason of the correction.")
+    if known := _already_recorded(details):
+        return known
     with transaction.atomic():
         level = _lock(product.pk, [warehouse.pk])[warehouse.pk]
         change = counted - level.quantity

@@ -5,6 +5,7 @@ from typing import Any
 
 import pytest
 from django.contrib.auth.models import Group, User
+from django.core.cache import cache
 from django.db import connection
 from django.test import Client
 
@@ -48,7 +49,7 @@ def make_product(supplier: Supplier, category: Category) -> Callable[..., Produc
         defaults = {
             "sku": f"BRG-{n:04d}",
             "barcode": f"2000000{n:05d}",
-            "name": f"Ball bearing {n}",
+            "name": f"Ball bearing {n:04d}",
             "category": category,
             "supplier": supplier,
             "unit_cost": Decimal("12.50"),
@@ -114,3 +115,9 @@ def as_user() -> Callable[[User], Client]:
         return client
 
     return login
+
+
+@pytest.fixture(autouse=True)
+def empty_cache() -> None:
+    """Counters of the login and of the API start at zero in every test."""
+    cache.clear()

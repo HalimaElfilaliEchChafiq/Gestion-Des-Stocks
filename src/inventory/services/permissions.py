@@ -96,8 +96,8 @@ class Access:
     # Shortcuts for templates.
     @property
     def moves_stock(self) -> bool:
-        """May record at least one kind of movement somewhere."""
-        return bool(self.warehouse_ids)
+        """May record movements in the warehouses assigned to them."""
+        return self.can(Action.MOVE_STOCK)
 
     @property
     def adjusts_stock(self) -> bool:

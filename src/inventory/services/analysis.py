@@ -1,7 +1,7 @@
 """Nightly analysis: demand history, classes, unusual movements, forecasts and reorder advice."""
 
 import logging
-from collections.abc import Iterable, Mapping
+from collections.abc import Collection, Iterable, Mapping
 from dataclasses import dataclass
 from datetime import date, timedelta
 from decimal import Decimal
@@ -242,23 +242,24 @@ def upcoming(forecast: DemandForecast, run_until: date, today: date) -> slice:
 def replenishment(
     *,
     warehouse: Warehouse | None = None,
-    product: Product | None = None,
+    products: Collection[int] | None = None,
     policy: planning.Policy | None = None,
 ) -> list[ReplenishmentRow]:
     """Reorder advice for the current stock, most urgent first."""
-    run_record = latest_run()
-    if run_record is None:
-        return []
     today = timezone.localdate()
-    forecasts = DemandForecast.objects.filter(run=run_record, product__is_active=True)
+    # A new run replaces the previous one in one transaction, so only one is complete.
+    forecasts = DemandForecast.objects.filter(
+        run__status=ForecastRun.Status.DONE, product__is_active=True
+    )
     levels = StockLevel.objects.all()
     if warehouse:
         forecasts, levels = (
             forecasts.filter(warehouse=warehouse),
             levels.filter(warehouse=warehouse),
         )
-    if product:
-        forecasts, levels = forecasts.filter(product=product), levels.filter(product=product)
+    if products is not None:
+        forecasts = forecasts.filter(product__in=products)
+        levels = levels.filter(product__in=products)
     on_hand = {
         (row["product_id"], row["warehouse_id"]): row["quantity"]
         for row in levels.order_by().values("product_id", "warehouse_id", "quantity")
@@ -266,7 +267,7 @@ def replenishment(
     on_order = purchasing.open_quantities()
     rows = []
     for item in forecasts.select_related(
-        "product__supplier", "product__category", "product__classification", "warehouse"
+        "run", "product__supplier", "product__category", "product__classification", "warehouse"
     ):
         key = (item.product_id, item.warehouse_id)
         goods = item.product
@@ -279,7 +280,7 @@ def replenishment(
             min_order_qty=goods.min_order_qty,
             pack_size=goods.pack_size,
         )
-        window = upcoming(item, run_record.history_until, today)
+        window = upcoming(item, item.run.history_until, today)
         advice = planning.advise(position, item.mean[window], item.error_std, today, policy)
         rows.append(
             ReplenishmentRow(

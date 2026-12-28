@@ -27,6 +27,7 @@ from openpyxl.utils.exceptions import InvalidFileException
 
 from inventory.models import Category, ImportBatch, Product, StockLevel, Supplier, Warehouse
 from inventory.services import audit, stock
+from inventory.services.exporting import RISKY_STARTS
 
 REQUIRED = ("sku", "name", "category", "supplier", "unit_cost", "sale_price")
 OPTIONAL = ("barcode", "description", "quantity", "lead_time_days", "min_order_qty", "pack_size")
@@ -130,7 +131,9 @@ def _read_xlsx(content: bytes) -> list[list[Any]]:
 def _text(value: Any) -> str:
     if isinstance(value, float) and value.is_integer():
         value = int(value)
-    return " ".join(str(value if value is not None else "").split())
+    text = " ".join(str(value if value is not None else "").split())
+    # The export writes an apostrophe in front of texts that a spreadsheet would execute.
+    return text[1:] if text.startswith("'") and text[1:].startswith(RISKY_STARTS) else text
 
 
 def _money(value: Any) -> Decimal:
