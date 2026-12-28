@@ -187,7 +187,7 @@ def _run(record: ForecastRun, until: date) -> None:
     costs = dict(Product.objects.values_list("pk", "unit_cost"))
     classes = classify(demand, costs)
     flags = find_unusual_movements(until)
-    pairs: list[tuple[int, int]] = demand.columns.to_list()
+    pairs = [(int(p), int(w)) for p, w in demand.columns.to_flat_index()]
     forecasts = [
         DemandForecast(
             run=record,

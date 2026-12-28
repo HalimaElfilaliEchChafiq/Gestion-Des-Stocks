@@ -20,7 +20,7 @@ import numpy as np
 
 from evaluation import simulation as sim
 from evaluation.backtest import HORIZON, load, origins
-from evaluation.candidates import CLASSICAL, PRETRAINED
+from evaluation.candidates import CHRONOS, CLASSICAL, PRETRAINED
 from evaluation.data import FIRST_DAY, PRODUCTS, TEST_START, daily_sales
 from inventory.services import forecasting as fc
 
@@ -43,7 +43,7 @@ def all_forecasts() -> dict[str, fc.Floats]:
     """Every model that was compared."""
     return {
         **{name: load(name) for name in CLASSICAL},
-        "blend (used)": blend(),
+        "blend without pretraining": blend(),
         **{name: load(name) for name in PRETRAINED},
         "blend + Chronos-2 + TimesFM": blend((fc.ETS, fc.BOOSTED, *PRETRAINED)),
     }
@@ -140,12 +140,13 @@ def policies(world: sim.World, *, all_models: bool) -> dict[str, tuple[Policy, A
             STOCKOUT_COSTS,
         ),
         "28-day average": (lambda z: sim.moving_levels(world, sim.same_factor(z)), FACTORS),
-        "StockPilot, same factor for all": from_forecast(blend(), by_cost=False),
-        "StockPilot": from_forecast(blend(), by_cost=True),
+        "StockPilot": from_forecast(load(CHRONOS), by_cost=True),
+        "StockPilot, same factor for all": from_forecast(load(CHRONOS), by_cost=False),
+        "StockPilot without pretraining": from_forecast(blend(), by_cost=True),
     }
     if all_models:
         for name, values in all_forecasts().items():
-            if name != "blend (used)":
+            if name not in {"blend without pretraining", CHRONOS}:
                 table[f"{name}, balanced by cost"] = from_forecast(values, by_cost=True)
     return table
 
@@ -198,7 +199,8 @@ def replay(world: sim.World, seeds: int, factor: float, *, all_models: bool) -> 
         "curves": {
             name: sim.curve(results).round(5).to_dict(orient="list")
             for name, results in outcomes.items()
-            if name in {"fixed level", "28-day average", "StockPilot"}
+            if name
+            in {"fixed level", "28-day average", "StockPilot", "StockPilot without pretraining"}
         },
     }
 
