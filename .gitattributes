@@ -1,4 +1,7 @@
 * text=auto eol=lf
 *.ps1 text eol=crlf
 *.png binary
+*.ico binary
 *.woff2 binary
+uv.lock linguist-generated
+frontend/pnpm-lock.yaml linguist-generated

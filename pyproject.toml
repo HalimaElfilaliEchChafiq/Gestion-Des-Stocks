@@ -11,6 +11,7 @@ dependencies = [
   "django-environ",
   "django-htmx",
   "django-ninja",
+  "django-stubs-ext",
   "gunicorn",
   "httpx",
   "huey",
@@ -38,7 +39,6 @@ pretrained = ["chronos-forecasting", "torch"]
 
 [dependency-groups]
 dev = [
-  "bandit",
   "django-debug-toolbar",
   "django-stubs[compatible-mypy]",
   "hypothesis",
@@ -86,12 +86,17 @@ max-positional-args = 7
 
 [tool.ruff.lint.per-file-ignores]
 "tests/**" = ["S101", "S105", "S106", "D", "PLR2004", "PLR0913"]
-"scripts/**" = ["T20", "D", "S603", "S607"]
+"scripts/**" = ["T20", "D", "S603", "S607", "PLR2004"]
 "src/*/migrations/0001_initial.py" = ["E501", "D", "RUF012"]
-"src/evaluation/**" = ["T20", "PLC0415"]
+"src/evaluation/**" = ["T20", "PLC0415", "E501"]
 # These docstrings are read by the language model.
 "src/inventory/assistant/tools.py" = ["D205"]
 "src/inventory/demo/catalogue.py" = ["E501"]
+# Dashes and minus signs shown on the screen are intended.
+"src/inventory/templatetags/ui.py" = ["RUF001", "RUF002"]
+# One rule or question per line reads better than a wrapped table.
+"src/inventory/assistant/matcher.py" = ["E501"]
+"tests/integration/test_assistant.py" = ["S101", "S105", "S106", "D", "PLR2004", "PLR0913", "E501"]
 
 [tool.mypy]
 strict = true
