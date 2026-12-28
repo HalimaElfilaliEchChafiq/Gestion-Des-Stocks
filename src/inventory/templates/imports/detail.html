@@ -8,7 +8,7 @@
   <div class="py-4 pr-6"><dt class="eyebrow">With a problem</dt><dd class="mt-1 text-2xl font-semibold {% if counts.error %}text-danger{% endif %}">{{ counts.error }}</dd></div>
   <div class="border-l border-line py-4 pl-6"><dt class="eyebrow">New products</dt><dd class="mt-1 text-2xl font-semibold">{{ counts.new }}</dd></div>
   <div class="py-4 pr-6 sm:border-l sm:border-line sm:pl-6"><dt class="eyebrow">Changed</dt><dd class="mt-1 text-2xl font-semibold">{{ counts.update }}</dd></div>
-  <div class="border-l border-line py-4 pl-6"><dt class="eyebrow">Unchanged</dt><dd class="mt-1 text-2xl font-semibold">{{ counts.same }}</dd></div>
+  <div class="border-l border-line py-4 pl-6"><dt class="eyebrow">Unchanged</dt><dd class="mt-1 text-2xl font-semibold">{{ counts.unchanged }}</dd></div>
 </dl>
 {% if batch.status == "preview" %}
 <div class="note {% if earlier %}note-warning{% else %}note-info{% endif %} mt-6 items-center">{% icon "shield-check" %}<p class="flex-1">{% if earlier %}The same rows were already imported on {{ earlier.applied_at|moment }}. They will not be imported twice.{% else %}<strong class="font-semibold">Nothing is saved until you confirm.</strong>{% if counts.error %} Rows with a problem are left out.{% endif %}{% endif %}</p>

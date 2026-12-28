@@ -1,5 +1,6 @@
 import csv
 import io
+import zipfile
 from decimal import Decimal
 
 import pytest
@@ -7,7 +8,7 @@ from django.core.exceptions import ValidationError
 from django.core.files.uploadedfile import SimpleUploadedFile
 from openpyxl import Workbook, load_workbook
 
-from inventory.models import AuditEntry, ImportBatch, Product, StockLevel, StockMovement
+from inventory.models import AuditEntry, Category, ImportBatch, Product, StockLevel, StockMovement
 from inventory.services import exporting, importing, stock
 
 HEADER = "sku,name,category,supplier,unit_cost,sale_price,quantity"
@@ -54,6 +55,8 @@ def test_new_rows_create_products_and_ledger_lines(check, manager):
         ("A-1,Glove,Bearings,Atlas Bearings,abc,2,3", "'abc' is not an amount"),
         ("A-1,Glove,Bearings,Atlas Bearings,NaN,2,3", "is not an amount"),
         ("A-1,Glove,Bearings,Atlas Bearings,,2,3", "unit cost: missing"),
+        ('A-1,Glove,Bearings,Atlas Bearings,"1,234",2,3', "write it without a comma"),
+        ("\u00e9-1,Glove,Bearings,Atlas Bearings,1,2,3", "only letters without accents"),
         ("A-1,Glove,Bearings,Atlas Bearings,999999999999,2,3", "too large"),
         ("A-1,Glove,Bearings,Atlas Bearings,1,2,-3", "is outside"),
         ("A-1,Glove,Bearings,Atlas Bearings,1,2,2.5", "'2.5' is not a whole number"),
@@ -181,11 +184,17 @@ def test_an_excel_file_is_read_like_a_csv(supplier, category, fes, manager):
     assert batch.rows[0]["values"]["quantity"] == 40
 
 
-def test_an_export_can_be_imported_again(stocked, fes, manager):
+@pytest.mark.parametrize("chosen", [False, True])
+def test_an_export_can_be_imported_again(stocked, fes, casa, details, manager, chosen):
+    """The file never carries the stock of two warehouses into one."""
+    stock.record(stocked, casa, stock.Kind.RECEIPT, 20, details)
     stocked.name = "-40 C grease"
-    stocked.stock_total = 10
     stocked.save()
-    text = "".join(exporting.as_csv(exporting.PRODUCT_COLUMNS, exporting.product_rows([stocked])))
+    sites = [casa, fes]
+    rows = list(exporting.product_rows([stocked], sites, fes if chosen else None))
+    assert rows[0][7] == (10 if chosen else None)
+    assert rows[0][-2:] == (20, 10)
+    text = "".join(exporting.as_csv(exporting.product_columns(sites), rows))
     batch = importing.preview(SimpleUploadedFile("a.csv", text.encode()), fes, manager)
     assert batch.rows[0]["action"] == "unchanged"
 
@@ -203,3 +212,38 @@ def test_the_workbook_keeps_its_formatting():
     assert sheet["B2"].number_format == "#,##0.00"
     assert sheet.freeze_panes == "B2"
     assert sheet.auto_filter.ref == "A1:B2"
+
+
+def test_a_corrected_row_can_be_imported_from_the_same_file(check, manager):
+    lines = (GOOD, "NEW-2,Work glove,Gloves,Atlas Bearings,4.10,6.00,5")
+    assert importing.apply(check(*lines), manager)["error"] == 1
+    Category.objects.create(name="Gloves")
+    again = check(*lines)
+    assert importing.previous_application(again) is None
+    assert importing.apply(again, manager)["new"] == 1
+    with pytest.raises(ValidationError, match="already imported"):
+        importing.apply(check(*lines), manager)
+
+
+def test_changed_prices_are_in_the_audit_trail(check, stocked, manager):
+    line = f"{stocked.sku},{stocked.name},Bearings,Atlas Bearings,13.00,19.90,10"
+    importing.apply(check(line), manager)
+    entry = AuditEntry.objects.get(action="changed")
+    assert entry.changes == {"unit_cost": ["12.50", "13.00"]}
+
+
+def test_a_new_sku_that_equals_a_known_barcode_is_reported(check, product):
+    batch = check(f"{product.barcode},Glove,Bearings,Atlas Bearings,1,2,3")
+    assert batch.rows[0]["errors"] == [f"barcode: already used by {product.sku}"]
+
+
+def test_a_workbook_with_broken_xml_is_explained(fes, manager):
+    content = io.BytesIO()
+    Workbook().save(content)
+    broken = io.BytesIO()
+    with zipfile.ZipFile(content) as good, zipfile.ZipFile(broken, "w") as bad:
+        for name in good.namelist():
+            data = good.read(name)
+            bad.writestr(name, data[:-40] if "sheet1" in name else data)
+    with pytest.raises(ValidationError, match="damaged"):
+        importing.preview(SimpleUploadedFile("a.xlsx", broken.getvalue()), fes, manager)

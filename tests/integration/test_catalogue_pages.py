@@ -1,16 +1,22 @@
 """Product list, product page, product form, labels, search, setup and audit log."""
 
+import csv
+import io
 import json
 from collections.abc import Callable
+from pathlib import Path
 from typing import Any
 
 import pytest
 from django.contrib.auth.models import User
+from django.core.files.base import ContentFile
 from django.db import IntegrityError, transaction
 from django.test import Client
 from django.urls import reverse
+from PIL import Image
 
 from inventory.models import AuditEntry, Category, Product, Supplier, Warehouse
+from inventory.services import stock
 from inventory.web.forms import ProductForm
 
 ATTACK = "</script><script>alert(1)</script>"
@@ -155,3 +161,42 @@ def test_the_audit_log_filters(nora: Client, supplier: Supplier) -> None:
     assert "Anchors" in nora.get("/audit/").content.decode()
     assert "Anchors" not in nora.get("/audit/", {"q": "zzz"}).content.decode()
     assert "Anchors" in nora.get("/audit/", {"type": "category"}).content.decode()
+
+
+def test_the_export_of_empty_products_keeps_the_other_stock(
+    nora: Client, stocked: Product, fes: Warehouse, casa: Warehouse, details: stock.Details
+) -> None:
+    stock.record(stocked, casa, stock.Kind.RECEIPT, 1, details)
+    stock.record(stocked, casa, stock.Kind.SALE, 1, details)
+    address = reverse("product_export") + "?format=csv&state=empty"
+    text = b"".join(nora.get(address + "&warehouse=FES").streaming_content).decode("utf-8-sig")
+    row = next(csv.DictReader(io.StringIO(text)))
+    assert (row["quantity"], row["stock_fes"], row["stock_cas"]) == ("10", "10", "0")
+
+
+def test_an_uploaded_picture_is_shown_to_signed_in_people(
+    nora: Client, client: Client, product: Product, settings: Any, tmp_path: Path
+) -> None:
+    settings.MEDIA_ROOT = tmp_path
+    address = reverse("product_photo", args=[product.pk])
+    assert nora.get(address).status_code == 404
+    content = io.BytesIO()
+    Image.new("RGB", (4, 4)).save(content, "PNG")
+    product.photo.save("glove.png", ContentFile(content.getvalue()))
+    assert address in nora.get(product.get_absolute_url()).content.decode()
+    answer = nora.get(address)
+    assert (answer.status_code, answer["Content-Type"]) == (200, "image/png")
+    answer.close()
+    assert client.get(address).status_code == 302
+
+
+@pytest.mark.parametrize("query", ["category=²", "size=²", "supplier=x"])
+def test_odd_numbers_in_the_address_are_ignored(nora: Client, product: Product, query: str) -> None:
+    assert nora.get(f"{reverse('product_list')}?{query}").status_code == 200
+
+
+def test_skus_are_stored_in_capitals(nora: Client, product: Product) -> None:
+    nora.post(reverse("product_create"), values(product, sku="low-1", barcode="low-1"))
+    assert Product.objects.filter(sku="LOW-1").exists()
+    refused = nora.post(reverse("product_create"), values(product, sku="N-1", barcode="caf\u00e9"))
+    assert refused.status_code == 422

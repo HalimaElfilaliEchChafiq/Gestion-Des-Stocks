@@ -7,8 +7,8 @@
 <div class="scroll-x mt-3"><table class="table">
   <thead><tr><th>Date</th><th>Movement</th>{% if not warehouse %}<th>Warehouse</th>{% endif %}<th>Person</th><th>Reference</th><th class="n">Pieces</th><th class="n">Balance</th></tr></thead>
   <tbody>{% for m in results %}<tr>
-    <td class="whitespace-nowrap">{{ m.occurred_at|moment }}</td><td><span class="flex items-center gap-2 whitespace-nowrap">{% movement_icon m.kind %}{{ m.get_kind_display }}</span>{% if m.reason %}<span class="block text-sm text-ink-3">{{ m.reason }}</span>{% endif %}</td>
-    {% if not warehouse %}<td>{{ m.warehouse.name }}</td>{% endif %}<td class="whitespace-nowrap">{{ m.recorded_by|person }}</td><td class="code">{{ m.reference|default:"–" }}</td>
+    <td class="whitespace-nowrap">{{ m.occurred_at|moment }}</td><td><span class="flex items-center gap-2 whitespace-nowrap">{% movement_icon m.kind %}{{ m.get_kind_display }}</span>{% if m.reason %}<span class="block max-w-52 text-sm text-ink-3">{{ m.reason }}</span>{% endif %}</td>
+    {% if not warehouse %}<td>{{ m.warehouse.name }}</td>{% endif %}<td class="whitespace-nowrap">{{ m.recorded_by|person }}</td><td class="code whitespace-nowrap">{{ m.reference|default:"–" }}</td>
     <td class="n font-mono font-medium {% if m.quantity > 0 %}text-success{% endif %}">{{ m.quantity|signed }}</td><td class="n font-mono font-medium">{{ m.running|qty }}</td></tr>{% endfor %}</tbody>
 </table></div>
 {% if results.paginator.num_pages > 1 %}<div class="flex items-center justify-between pt-4 text-ink-2"><p>{{ results.start_index }} to {{ results.end_index }} of {{ results.paginator.count|qty }}</p><div class="flex gap-2">

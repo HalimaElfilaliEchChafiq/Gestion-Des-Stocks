@@ -9,6 +9,7 @@ from django.conf import settings
 from django.forms.boundfield import BoundField
 from django.template.context import RequestContext
 from django.templatetags.static import static
+from django.urls import reverse
 from django.utils import timezone
 from django.utils.html import format_html
 from django.utils.safestring import SafeString
@@ -76,7 +77,7 @@ def pill(state: str) -> SafeString:
 def picture(product: Product, size: int = 40) -> SafeString:
     """Photo or drawing of the product. The name is always next to it, so the text is empty."""
     if product.photo:
-        source = product.photo.url
+        source = reverse("product_photo", args=[product.pk])
     else:
         source = f"{static('app/products.svg')}#{product.picture or 'box'}"
         return format_html(
@@ -162,11 +163,12 @@ def short_day(value: date | None) -> str:
 
 @register.filter
 def moment(value: datetime | None) -> str:
-    """5 Jan 2027, 14:05."""
+    """5 Jan, 14:05, with the year when it is not this one."""
     if value is None:
         return "–"
     local = timezone.localtime(value)
-    return f"{local.day} {local:%b %Y, %H:%M}"
+    year = "" if local.year == timezone.localdate().year else f" {local.year}"
+    return f"{local.day} {local:%b}{year}, {local:%H:%M}"
 
 
 @register.filter

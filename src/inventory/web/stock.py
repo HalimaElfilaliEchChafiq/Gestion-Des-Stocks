@@ -50,7 +50,7 @@ def filtered(request: HttpRequest) -> QuerySet[StockMovement]:
         movements = movements.filter(kind=params["kind"])
     if params.get("warehouse"):
         movements = movements.filter(warehouse__code=params["warehouse"])
-    if params.get("person", "").isdigit():
+    if params.get("person", "").isdecimal():
         movements = movements.filter(recorded_by_id=int(params["person"]))
     if text := params.get("q", "").strip():
         movements = movements.filter(

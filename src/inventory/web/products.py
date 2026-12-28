@@ -8,9 +8,9 @@ from typing import Any
 import barcode
 import segno
 from django.db import transaction
-from django.db.models import OuterRef, Prefetch, Q, QuerySet, Subquery, Sum
+from django.db.models import Exists, OuterRef, Prefetch, Q, QuerySet, Subquery, Sum
 from django.db.models.functions import Coalesce
-from django.http import HttpRequest, HttpResponse, StreamingHttpResponse
+from django.http import FileResponse, Http404, HttpRequest, HttpResponse, StreamingHttpResponse
 from django.shortcuts import get_object_or_404, redirect, render
 from django.utils import timezone
 from django.utils.safestring import SafeString, mark_safe
@@ -65,7 +65,7 @@ def filtered(request: HttpRequest) -> QuerySet[Product]:
             Q(name__icontains=word) | Q(sku__icontains=word) | Q(barcode__startswith=word)
         )
     for name, path in (("category", "category_id"), ("supplier", "supplier_id")):
-        if params.get(name, "").isdigit():
+        if params.get(name, "").isdecimal():
             products = products.filter(**{path: int(params[name])})
     letters = params.get("class", "").upper()
     if letters[:1] in {"A", "B", "C"}:
@@ -73,7 +73,9 @@ def filtered(request: HttpRequest) -> QuerySet[Product]:
     if letters[-1:] in {"X", "Y", "Z"}:
         products = products.filter(classification__xyz=letters[-1])
     if params.get("state") == "empty":
-        products = products.filter(levels__quantity=0).distinct()
+        products = products.filter(
+            Exists(StockLevel.objects.filter(product=OuterRef("pk"), quantity=0))
+        )
     key = params.get("sort", "name")
     fields = SORTS.get(key.removeprefix("-"), SORTS["name"])
     return products.order_by(*(f"-{f}" if key.startswith("-") else f for f in fields))
@@ -133,13 +135,11 @@ def product_list(request: AppRequest) -> HttpResponse:
 @page()
 def export(request: AppRequest) -> HttpResponse | StreamingHttpResponse:
     """The filtered list as CSV or Excel. The file can be imported again."""
-    products = filtered(request)
-    if warehouse := chosen_warehouse(request.GET, active_warehouses()):
-        products = products.annotate(
-            stock_total=Coalesce(Sum("levels__quantity", filter=Q(levels__warehouse=warehouse)), 0)
-        )
-    rows = exporting.product_rows(products)
-    return as_file(request.GET.get("format"), "products", exporting.PRODUCT_COLUMNS, rows)
+    warehouses = active_warehouses()
+    products = filtered(request).prefetch_related("levels")
+    rows = exporting.product_rows(products, warehouses, chosen_warehouse(request.GET, warehouses))
+    columns = exporting.product_columns(warehouses)
+    return as_file(request.GET.get("format"), "products", columns, rows)
 
 
 def as_file(
@@ -296,10 +296,22 @@ def edit(request: AppRequest, pk: int) -> HttpResponse:
     return _save(request, _get(pk))
 
 
+@page()
+def photo(request: AppRequest, pk: int) -> FileResponse:
+    """Uploaded picture. It is only served to people who are signed in."""
+    product = get_object_or_404(Product.objects.exclude(photo=""), pk=pk)
+    try:
+        response = FileResponse(product.photo.open("rb"))
+    except FileNotFoundError as error:
+        raise Http404 from error
+    response["Cache-Control"] = "private, max-age=3600"
+    return response
+
+
 def barcode_svg(code: str) -> SafeString:
     """EAN-13 when the number is one, Code 128 otherwise."""
     is_ean = (
-        code.isdigit()
+        code.isdecimal()
         and len(code) == EAN_LENGTH
         and barcode.get("ean13", code).get_fullcode() == code
     )
@@ -323,13 +335,13 @@ def qr_svg(code: str) -> SafeString:
 @page()
 def labels(request: AppRequest) -> HttpResponse:
     """Printable labels for the chosen products."""
-    ids = [int(pk) for pk in request.GET.getlist("id") if pk.isdigit()][:MAX_LABELS]
+    ids = [int(pk) for pk in request.GET.getlist("id") if pk.isdecimal()][:MAX_LABELS]
     chosen = list(Product.objects.filter(pk__in=ids))
     drawn: list[dict[str, Any]] = [
         {"product": p, "barcode": barcode_svg(p.barcode), "qr": qr_svg(p.barcode)} for p in chosen
     ]
     copies = request.GET.get("copies", "1")
-    count = min(max(int(copies), 1), 30) if copies.isdigit() else 1
+    count = min(max(int(copies), 1), 30) if copies.isdecimal() else 1
     context = {
         "labels": [label for label in drawn for _ in range(count)][: MAX_LABELS * 2],
         "chosen": chosen,

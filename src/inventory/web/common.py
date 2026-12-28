@@ -57,7 +57,7 @@ def paginate[M: Any](
 ) -> Page[M]:
     """Page chosen in the address, with a page size from the allowed list."""
     wanted = request.GET.get("size", "")
-    if wanted.isdigit() and int(wanted) in PAGE_SIZES:
+    if wanted.isdecimal() and int(wanted) in PAGE_SIZES:
         size = int(wanted)
     return Paginator(rows, size).get_page(request.GET.get("page"))
 
@@ -90,10 +90,3 @@ def dialog(
 ) -> HttpResponse:
     """Form inside the dialog. An invalid form is sent back with status 422."""
     return render(request, template, dict(context), status=UNPROCESSABLE if invalid else 200)
-
-
-def go_to(address: str) -> HttpResponse:
-    """Ask htmx to open another page."""
-    response = HttpResponse(status=204)
-    response["HX-Redirect"] = address
-    return response

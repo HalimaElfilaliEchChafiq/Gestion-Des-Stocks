@@ -72,6 +72,10 @@ class ProductForm(forms.ModelForm[Product]):
         }
         widgets = {"description": forms.Textarea(attrs={"rows": 3})}
 
+    def clean_sku(self) -> str:
+        """SKUs are written in capitals, so that BRG-1 and brg-1 are the same product."""
+        return str(self.cleaned_data["sku"]).upper()
+
 
 class SupplierForm(forms.ModelForm[Supplier]):
     """A supplier."""

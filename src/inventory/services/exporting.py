@@ -10,7 +10,7 @@ from openpyxl import Workbook
 from openpyxl.styles import Alignment, Border, Font, PatternFill, Side
 from openpyxl.utils import get_column_letter
 
-from inventory.models import Product, StockMovement
+from inventory.models import Product, StockMovement, Warehouse
 
 HEADER_FILL = "14363B"
 MAX_WIDTH = 48
@@ -39,9 +39,23 @@ def safe_cell(value: Any) -> Any:
     return value
 
 
-def product_rows(products: Iterable[Product]) -> Iterator[tuple[Any, ...]]:
-    """Rows that the import accepts unchanged. Products need a `stock_total` attribute."""
+def product_columns(warehouses: Sequence[Warehouse]) -> tuple[str, ...]:
+    """Columns of the import, then one column with the stock of each warehouse."""
+    return (*PRODUCT_COLUMNS, *(f"stock_{w.code.lower()}" for w in warehouses))
+
+
+def product_rows(
+    products: Iterable[Product], warehouses: Sequence[Warehouse], chosen: Warehouse | None = None
+) -> Iterator[tuple[Any, ...]]:
+    """Rows that the import accepts unchanged.
+
+    The import counts `quantity` in one warehouse. The column therefore stays empty, which means "do
+    not touch the stock", unless one warehouse is chosen or there is only one.
+    """
+    if chosen is None and len(warehouses) == 1:
+        chosen = warehouses[0]
     for p in products:
+        levels = {level.warehouse_id: level.quantity for level in p.levels.all()}
         yield (
             p.sku,
             p.name,
@@ -50,10 +64,11 @@ def product_rows(products: Iterable[Product]) -> Iterator[tuple[Any, ...]]:
             p.unit_cost,
             p.sale_price,
             p.barcode,
-            getattr(p, "stock_total", None),
+            levels.get(chosen.pk, 0) if chosen else None,
             p.lead_time_days,
             p.min_order_qty,
             p.pack_size,
+            *(levels.get(w.pk, 0) for w in warehouses),
         )
 
 

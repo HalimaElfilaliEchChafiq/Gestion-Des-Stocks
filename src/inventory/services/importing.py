@@ -8,7 +8,9 @@ import csv
 import hashlib
 import io
 import json
+import re
 import zipfile
+import zlib
 from collections.abc import Iterable, Mapping
 from dataclasses import dataclass, field
 from decimal import Decimal, InvalidOperation
@@ -25,7 +27,15 @@ from django.utils import timezone
 from openpyxl import load_workbook
 from openpyxl.utils.exceptions import InvalidFileException
 
-from inventory.models import Category, ImportBatch, Product, StockLevel, Supplier, Warehouse
+from inventory.models import (
+    PRINTABLE_CODE,
+    Category,
+    ImportBatch,
+    Product,
+    StockLevel,
+    Supplier,
+    Warehouse,
+)
 from inventory.services import audit, stock
 from inventory.services.exporting import RISKY_STARTS
 
@@ -42,6 +52,12 @@ WHOLE = {
 TEXT_LIMITS = {"sku": 24, "name": 140, "barcode": 32}
 MAX_MONEY = Decimal("99999999.99")
 CENT = Decimal("0.01")
+# Errors of the workbook library for a broken archive or broken XML inside it.
+DAMAGED = (
+    InvalidFileException, zipfile.BadZipFile, zlib.error, SyntaxError, LookupError, ValueError,
+    TypeError, OSError,
+)  # fmt: skip
+THOUSANDS_OR_DECIMALS = re.compile(r"-?\d{1,3}(,\d{3})+")
 
 
 @dataclass(slots=True)
@@ -118,12 +134,14 @@ def _read_csv(content: bytes) -> list[list[Any]]:
 def _read_xlsx(content: bytes) -> list[list[Any]]:
     try:
         book = load_workbook(io.BytesIO(content), read_only=True, data_only=True)
-    except (InvalidFileException, zipfile.BadZipFile, KeyError, ValueError, OSError) as error:
+    except DAMAGED as error:
         raise ValidationError("The Excel file is damaged or protected.") from error
     try:
         sheet = book.worksheets[0]
         limit = settings.IMPORT_MAX_ROWS + 2
         return [list(row) for row in sheet.iter_rows(values_only=True, max_row=limit)]
+    except DAMAGED as error:
+        raise ValidationError("The Excel file is damaged or protected.") from error
     finally:
         book.close()
 
@@ -136,8 +154,14 @@ def _text(value: Any) -> str:
     return text[1:] if text.startswith("'") and text[1:].startswith(RISKY_STARTS) else text
 
 
+class AmbiguousAmountError(InvalidOperation):
+    """1,234 is a thousand in one country and a bit more than one in another."""
+
+
 def _money(value: Any) -> Decimal:
     text = _text(value).replace("\u00a0", "").replace(" ", "")
+    if THOUSANDS_OR_DECIMALS.fullmatch(text):
+        raise AmbiguousAmountError
     if "," in text and "." not in text:
         text = text.replace(",", ".")
     amount = Decimal(text)
@@ -207,6 +231,10 @@ class _Checker:
         label = name.replace("_", " ")
         try:
             amount = _money(value)
+        except AmbiguousAmountError:
+            row.values[name] = _text(value)
+            row.errors.append(f"{label}: {_text(value)!r} is unclear, write it without a comma")
+            return
         except InvalidOperation:
             row.values[name] = _text(value)
             row.errors.append(
@@ -243,7 +271,11 @@ class _Checker:
             if sku in self.seen:
                 row.errors.append(f"sku: already on line {self.seen[sku]}")
             self.seen.setdefault(sku, row.line)
+        if not barcode and sku not in self.products:
+            barcode = sku  # What a new product without a barcode gets.
         if barcode:
+            if not PRINTABLE_CODE.fullmatch(barcode):
+                row.errors.append("barcode: only letters without accents, digits and signs")
             owner = self.barcodes.setdefault(barcode, sku)
             if owner != sku:
                 row.errors.append(f"barcode: already used by {owner}")
@@ -275,7 +307,8 @@ def _check_all(rows: list[dict[str, Any]], warehouse: Warehouse) -> list[Row]:
 
 
 def _fingerprint(rows: list[Row]) -> str:
-    content = [row.as_json()["values"] for row in rows]
+    """Hash of the rows that can be imported. A row with an error may come back corrected."""
+    content = [row.as_json()["values"] for row in rows if not row.errors]
     return hashlib.sha256(json.dumps(content, sort_keys=True).encode()).hexdigest()
 
 
@@ -306,14 +339,15 @@ def apply(batch: ImportBatch, user: User) -> dict[str, int]:
     batch = ImportBatch.objects.select_for_update().get(pk=batch.pk)
     if batch.status != ImportBatch.Status.PREVIEW:
         raise ValidationError("This import is already closed.")
-    if earlier := previous_application(batch):
-        raise ValidationError(
-            f"The same rows were already imported on {earlier.applied_at:%d %b %Y at %H:%M}."
-        )
     # Checked again: the catalogue may have changed since the preview.
     rows = _check_all([row["values"] for row in batch.rows], batch.warehouse)
     for row, stored in zip(rows, batch.rows, strict=True):
         row.line = stored["line"]
+    batch.fingerprint = _fingerprint(rows)
+    if earlier := previous_application(batch):
+        raise ValidationError(
+            f"The same rows were already imported on {earlier.applied_at:%d %b %Y at %H:%M}."
+        )
     valid = [row for row in rows if not row.errors]
     if not valid:
         raise ValidationError("There is no valid row to import.")
@@ -338,6 +372,9 @@ def apply(batch: ImportBatch, user: User) -> dict[str, int]:
         product, _ = Product.objects.update_or_create(sku=row.values["sku"], defaults=given)
         if quantity is not None:
             stock.count(product, batch.warehouse, quantity, details)
+        changed = {name: change for name, change in row.changes.items() if name != "quantity"}
+        if changed:
+            audit.record(user, "changed", product, changed)
     batch.rows = [row.as_json() for row in rows]
     batch.status = ImportBatch.Status.APPLIED
     batch.applied_at = timezone.now()
