@@ -61,5 +61,5 @@ COPY --from=packages /app/.venv /app/.venv
 RUN SECRET_KEY=only-used-to-collect-static-files python manage.py collectstatic --no-input
 USER 10001
 HEALTHCHECK --interval=10s --timeout=4s --start-period=20s --retries=6 \
-  CMD ["python", "-c", "import urllib.request as r; r.urlopen('http://127.0.0.1:8280/health/ready', timeout=3)"]
+  CMD ["python", "-c", "import urllib.request as r; r.urlopen('http://127.0.0.1:8280/health/ready/', timeout=3)"]
 CMD ["gunicorn", "stockpilot.wsgi", "--bind=0.0.0.0:8280", "--workers=4", "--threads=2", "--worker-tmp-dir=/dev/shm", "--access-logfile=-"]

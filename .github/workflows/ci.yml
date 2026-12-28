@@ -1,0 +1,139 @@
+name: CI
+
+on:
+  push:
+    branches: [main, develop]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  python:
+    name: Python checks and tests
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:17-alpine
+        env:
+          POSTGRES_USER: stockpilot
+          POSTGRES_PASSWORD: stockpilot-ci
+        ports: ["5432:5432"]
+        options: >-
+          --health-cmd "pg_isready -U stockpilot" --health-interval 3s
+          --health-timeout 3s --health-retries 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+        with:
+          enable-cache: true
+      - run: uv sync --frozen
+      - run: uv run ruff format --check
+      - run: uv run ruff check
+      - run: uv run mypy
+      # Neither advisory has a fixed release; docs/SECURITY.md explains why they do not apply here.
+      - run: >-
+          uv run pip-audit --skip-editable
+          --ignore-vuln CVE-2026-92786 --ignore-vuln CVE-2026-137940
+      - name: Repository guards
+        run: |
+          uv run python scripts/check_tracked.py
+          uv run python scripts/check_no_emoji.py
+          uv run python scripts/check_copy.py
+          uv run python scripts/check_colours.py
+          uv run python scripts/check_contrast.py
+      - name: Secrets in the whole history
+        run: docker run --rm -v "$PWD:/repo" ghcr.io/gitleaks/gitleaks:v8.30.1 git /repo --redact --no-banner
+      - name: Security settings of the production mode
+        run: uv run python manage.py check --deploy --fail-level WARNING
+        env:
+          DJANGO_SETTINGS_MODULE: stockpilot.settings.prod
+          SECRET_KEY: ci-only-key-with-enough-different-characters-0123456789
+      - name: Tests with SQLite
+        run: uv run pytest -n auto --cov --cov-report=term:skip-covered
+      - name: Tests with PostgreSQL, including simultaneous sales
+        run: uv run pytest -n auto
+        env:
+          TEST_DATABASE_URL: postgres://stockpilot:stockpilot-ci@127.0.0.1:5432/stockpilot
+
+  frontend:
+    name: Front-end checks
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: frontend
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+        with:
+          version: 11.13.1
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24
+          cache: pnpm
+          cache-dependency-path: frontend/pnpm-lock.yaml
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm check
+      - run: pnpm audit --prod
+      - run: pnpm build
+
+  stack:
+    name: Containers and user journeys
+    runs-on: ubuntu-latest
+    needs: [python, frontend]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: hadolint/hadolint-action@06be81baf89a55ffd0e24b8f04a4185738dd3387 # v3.5.0
+        with:
+          config: .hadolint.yaml
+      - name: Start the stack as the README says
+        run: |
+          cp .env.example .env
+          docker compose up --build --detach --wait web worker
+      - name: Smoke test
+        run: |
+          curl --fail --silent http://127.0.0.1:8280/health/ready/ | grep '"ok"'
+          curl --fail --silent http://127.0.0.1:8280/login/ | grep "StockPilot"
+          docker compose exec -T web python manage.py verify_ledger
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+        with:
+          version: 11.13.1
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24
+      - name: User journeys in the browser
+        run: |
+          uv sync --frozen
+          (cd frontend && pnpm install --frozen-lockfile)
+          uv run playwright install --with-deps chromium
+          uv run pytest tests/e2e --base-url http://127.0.0.1:8280
+      - uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
+        with:
+          image-ref: stockpilot:1.0.0
+          severity: HIGH,CRITICAL
+          ignore-unfixed: true
+          exit-code: "1"
+      - if: always()
+        run: docker compose logs --no-color | tail -100
+
+  links:
+    name: Links in the documentation
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: lycheeverse/lychee-action@e7477775783ea5526144ba13e8db5eec57747ce8 # v2.9.0
+        with:
+          # The application runs on your computer, and the project page is published separately.
+          args: >-
+            --no-progress --max-retries 3
+            --exclude "127.0.0.1" --exclude "localhost"
+            --exclude "halima-elfilali-portfolio.netlify.app/projects/stockpilot"
+            README.md CONTRIBUTING.md CHANGELOG.md docs
