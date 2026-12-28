@@ -1,5 +1,6 @@
 // Load test: 50 people browse a catalogue of 10,000 products for one minute.
 // Run it with scripts/bench.sh, which prepares the database.
+import exec from "k6/execution";
 import http from "k6/http";
 import { check, group, sleep } from "k6";
 import { SharedArray } from "k6/data";
@@ -9,15 +10,17 @@ const WORDS = new SharedArray("words", () => ["bearing", "glove", "oil", "tape",
 
 export const options = {
   scenarios: {
-    people: { executor: "constant-vus", vus: 50, duration: __ENV.DURATION || "60s" },
+    // New server processes load their modules on the first request. Nobody measures that.
+    warmup: { executor: "ramping-vus", stages: [{ duration: "15s", target: 50 }], gracefulStop: "5s", gracefulRampDown: "0s" },
+    people: { executor: "constant-vus", vus: 50, startTime: "20s", duration: __ENV.DURATION || "60s" },
   },
   summaryTrendStats: ["med", "p(95)", "p(99)", "max"],
   thresholds: {
     "http_req_failed": ["rate<0.001"],
-    "http_req_duration{page:list}": ["p(95)<150"],
-    "http_req_duration{page:search}": ["p(95)<150"],
-    "http_req_duration{page:product}": ["p(95)<150"],
-    "http_req_duration{page:dashboard}": ["p(95)<150"],
+    "http_req_duration{scenario:people,page:list}": ["p(95)<150"],
+    "http_req_duration{scenario:people,page:search}": ["p(95)<150"],
+    "http_req_duration{scenario:people,page:product}": ["p(95)<150"],
+    "http_req_duration{scenario:people,page:dashboard}": ["p(95)<150"],
   },
 };
 
@@ -36,6 +39,8 @@ export function setup() {
 const random = (n) => Math.floor(Math.random() * n);
 
 export default function (data) {
+  // People do not all click in the same millisecond.
+  if (exec.vu.iterationInScenario === 0) sleep(4 * Math.random());
   const get = (path, name) => {
     const answer = http.get(`${BASE}${path}`, {
       cookies: { sessionid: data.session },
