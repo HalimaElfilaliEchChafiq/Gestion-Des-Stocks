@@ -132,6 +132,10 @@ def test_special_situations():
     empty = planning.advise(position(on_hand=0), [2.0] * 60, 1, TODAY)
     assert (empty.urgency, empty.stockout_on, empty.days_of_cover) == (Urgency.OUT, TODAY, 0)
     idle = planning.advise(position(on_hand=0), [0.0] * 60, 0, TODAY)
+    waiting = planning.advise(
+        position(on_hand=0, on_order=900), [10.0] * 60, 3.0, TODAY, NINETY_FIVE
+    )
+    assert (waiting.urgency, waiting.suggested_quantity) == (Urgency.OUT, 0)
     assert (idle.urgency, idle.suggested_quantity, idle.stockout_on) == (Urgency.NO_DEMAND, 0, None)
     assert planning.advise(position(on_hand=5), [0.0] * 60, 0, TODAY).days_of_cover is None
     full = planning.advise(position(on_hand=2000), [10.0] * 60, 3, TODAY, NINETY_FIVE)

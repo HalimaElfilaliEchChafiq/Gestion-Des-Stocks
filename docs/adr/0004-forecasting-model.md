@@ -19,7 +19,7 @@ for the published numbers.
 |---|---|---|---|
 | Repeat last week | 1.132 | 0.792 | |
 | Average of the same weekdays | 0.948 | 0.702 | 82 % |
-| Blend chosen per product | 0.942 | 0.767 | 70 % |
+| Blend of three models | 0.942 | 0.767 | 70 % |
 | TimesFM 2.5 | 0.873 | 0.598 | 87 % |
 | **Chronos-2** | **0.869** | **0.592** | **90 %** |
 
@@ -27,8 +27,9 @@ for the published numbers.
 
 - **`chronos-2`**, the winner of the rule, is available with `FORECAST_MODEL=chronos-2`. It needs
   PyTorch, a download of several gigabytes, and is only quick on a graphics card.
-- **`blend`** is the default because it runs on every computer. For each product, a backtest picks
-  among AutoETS, TSB, a weekday average and a LightGBM model trained on all products.
+- **`blend`** is the default because it runs on every computer. It is the
+  mean of three forecasts: AutoETS, a weekday average and a LightGBM model trained on all products.
+  Its error is measured per product by a rolling backtest and sets the safety stock.
 
 Both write the same tables, so the screens and the advice do not change.
 

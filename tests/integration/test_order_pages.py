@@ -7,8 +7,10 @@ import pytest
 from django.contrib.auth.models import User
 from django.test import Client
 from django.urls import reverse
+from django.utils import timezone
 
-from inventory.models import Product, PurchaseOrder, StockLevel, Warehouse
+from inventory.models import ForecastRun, Product, PurchaseOrder, StockLevel, Warehouse
+from inventory.services import analysis, purchasing
 
 Login = Callable[[User], Client]
 
@@ -144,3 +146,31 @@ def test_dashboard_numbers(nora: Client, planned: Product) -> None:
     page = nora.get("/")
     assert "125 MAD" in page.content.decode()
     assert page.context["risk_count"] == 1
+
+
+def test_a_delivery_form_sent_twice_counts_once(
+    nora: Client, stocked: Product, fes: Warehouse, manager: User
+) -> None:
+    order = purchasing.create_order(stocked.supplier, fes, {stocked: 10}, manager)
+    purchasing.send_order(order, manager)
+    data = {f"line-{order.lines.get().pk}": 5, "request_key": "form-1"}
+    for _ in range(2):
+        nora.post(reverse("order_step", args=[order.pk, "receive"]), data)
+    assert StockLevel.objects.get().quantity == 15
+
+
+def test_a_closed_warehouse_gets_no_advice(planned: Product, fes: Warehouse) -> None:
+    assert analysis.replenishment()
+    Warehouse.objects.filter(pk=fes.pk).update(is_active=False)
+    assert analysis.replenishment() == []
+
+
+def test_an_interrupted_analysis_does_not_block_the_next_one(nora: Client) -> None:
+    run = ForecastRun.objects.create(history_until=timezone.localdate(), horizon_days=7, model="x")
+    assert analysis.is_running()
+    ForecastRun.objects.update(started_at=timezone.now() - 2 * analysis.LONGEST_RUN)
+    assert not analysis.is_running()
+    with pytest.raises(ValueError, match="days of history"):
+        analysis.run()
+    run.refresh_from_db()
+    assert run.status == ForecastRun.Status.FAILED

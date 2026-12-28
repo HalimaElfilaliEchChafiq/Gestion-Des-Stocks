@@ -3,14 +3,14 @@
 import logging
 from collections.abc import Collection, Iterable, Mapping
 from dataclasses import dataclass
-from datetime import date, timedelta
+from datetime import date, datetime, time, timedelta
 from decimal import Decimal
 
 import numpy as np
 import pandas as pd
 from django.conf import settings
 from django.db import transaction
-from django.db.models import F, Q
+from django.db.models import F, Q, Sum
 from django.utils import timezone
 
 from inventory.models import (
@@ -38,6 +38,7 @@ CLASS_WEEKS = 26
 FLAG_SCORE = 8.0
 FLAG_DAYS = 90
 FLAG_MIN_MOVEMENTS = 20
+LONGEST_RUN = timedelta(minutes=30)
 MAD_TO_STD = 1.4826
 
 
@@ -61,12 +62,26 @@ class ReplenishmentRow:
 def demand_table(until: date) -> pd.DataFrame:
     """Daily demand, one column per (product, warehouse). Days without stock are missing values."""
     first = until - timedelta(days=HISTORY_DAYS - 1)
-    rows = StockMovement.objects.order_by("occurred_at", "pk").values_list(
-        "product_id", "warehouse_id", "kind", "quantity", "balance_after", "occurred_at"
+    keys = ["product", "warehouse"]
+    # Older movements only matter as the stock they left behind.
+    start = timezone.make_aware(datetime.combine(first, time.min))
+    before = (
+        pd.DataFrame.from_records(
+            StockMovement.objects.filter(occurred_at__lt=start)
+            .order_by()
+            .values_list("product_id", "warehouse_id")
+            .annotate(total=Sum("quantity")),
+            columns=[*keys, "total"],
+        )
+        .set_index(keys)["total"]
+        .astype("float64")
     )
+    rows = StockMovement.objects.filter(occurred_at__gte=start).order_by()
     table = pd.DataFrame.from_records(
-        rows.iterator(chunk_size=10_000),
-        columns=["product", "warehouse", "kind", "quantity", "balance", "at"],
+        rows.values_list("product_id", "warehouse_id", "kind", "quantity", "occurred_at").iterator(
+            chunk_size=10_000
+        ),
+        columns=[*keys, "kind", "quantity", "at"],
     )
     if table.empty:
         return pd.DataFrame()
@@ -76,16 +91,18 @@ def demand_table(until: date) -> pd.DataFrame:
         .dt.normalize()
         .dt.tz_localize(None)
     )
-    days = pd.date_range(max(pd.Timestamp(first), table["day"].min()), until, name="day")
-    keys = ["product", "warehouse"]
+    oldest = pd.Timestamp(first) if len(before) else table["day"].min()
+    days = pd.date_range(oldest, until, name="day")
     sold = table[table["kind"].isin(StockMovement.DEMAND)]
     demand = (
         (-sold["quantity"]).groupby([sold["day"], sold["product"], sold["warehouse"]]).sum()
     ).unstack(keys)
-    closing = table.groupby(["day", *keys])["balance"].last().unstack(keys)
-    demand = demand.reindex(index=days, columns=closing.columns).fillna(0.0)
-    opening = closing.reindex(closing.index.union(days)).ffill().shift(1).reindex(days)
-    return demand.mask((opening.fillna(0) <= 0) & (demand == 0)).astype("float64")
+    change = table.groupby(["day", *keys])["quantity"].sum().unstack(keys)
+    columns = change.columns.union(before.index)
+    demand = demand.reindex(index=days, columns=columns).fillna(0.0)
+    change = change.reindex(index=days, columns=columns).fillna(0.0)
+    opening = change.cumsum().shift(1).fillna(0.0) + before.reindex(columns).fillna(0.0)
+    return demand.mask((opening <= 0) & (demand == 0)).astype("float64")
 
 
 def cap_exceptions(demand: pd.DataFrame) -> pd.DataFrame:
@@ -130,7 +147,7 @@ def classify(demand: pd.DataFrame, costs: Mapping[int, Decimal]) -> dict[int, Pr
 
 
 def find_unusual_movements(today: date) -> list[MovementFlag]:
-    """Recent sales, uses and corrections far above what is typical for the product and place."""
+    """Recent sales and internal uses far above what is typical for the product and place."""
     since = today - timedelta(days=HISTORY_DAYS)
     rows = StockMovement.objects.filter(
         Q(kind__in=StockMovement.DEMAND), occurred_at__date__gte=since
@@ -162,6 +179,10 @@ def run() -> ForecastRun:
     """Execute the whole analysis and store the result."""
     today = timezone.localdate()
     until = today - timedelta(days=1)
+    # Only one analysis runs at a time: an unfinished one was interrupted with its worker.
+    ForecastRun.objects.filter(status=ForecastRun.Status.RUNNING).update(
+        status=ForecastRun.Status.FAILED, message="Interrupted", finished_at=timezone.now()
+    )
     record = ForecastRun.objects.create(
         history_until=until, horizon_days=HORIZON_DAYS, model=settings.FORECAST_MODEL
     )
@@ -228,6 +249,13 @@ def _run(record: ForecastRun, until: date) -> None:
     logger.info("analysis done", extra={"series": len(forecasts), "flags": len(flags)})
 
 
+def is_running() -> bool:
+    """True while the worker computes. A run that takes far too long was interrupted."""
+    return ForecastRun.objects.filter(
+        status=ForecastRun.Status.RUNNING, started_at__gte=timezone.now() - LONGEST_RUN
+    ).exists()
+
+
 def latest_run() -> ForecastRun | None:
     """Last complete analysis."""
     return ForecastRun.objects.filter(status=ForecastRun.Status.DONE).first()
@@ -249,7 +277,7 @@ def replenishment(
     today = timezone.localdate()
     # A new run replaces the previous one in one transaction, so only one is complete.
     forecasts = DemandForecast.objects.filter(
-        run__status=ForecastRun.Status.DONE, product__is_active=True
+        run__status=ForecastRun.Status.DONE, product__is_active=True, warehouse__is_active=True
     )
     levels = StockLevel.objects.all()
     if warehouse:

@@ -83,7 +83,8 @@ REDIS_URL = env.str("REDIS_URL", default="")
 HUEY = {
     "name": "stockpilot",
     "immediate": False,
-    "consumer": {"workers": 1, "worker_type": "thread"},
+    # There is one worker, so a lock that exists when it starts was left by a crash.
+    "consumer": {"workers": 1, "worker_type": "thread", "flush_locks": True},
 }
 if REDIS_URL:
     HUEY |= {"huey_class": "huey.RedisHuey", "url": REDIS_URL}

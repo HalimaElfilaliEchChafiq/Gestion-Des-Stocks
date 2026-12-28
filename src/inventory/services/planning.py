@@ -225,10 +225,13 @@ def advise(
             suggested = round_to_order_terms(
                 reorder_point + eoq - available, position.min_order_qty, position.pack_size
             )
-    if suggested:
-        urgency = Urgency.OUT if position.on_hand == 0 else Urgency.ORDER_NOW
-    elif not has_demand:
+    if not has_demand:
         urgency = Urgency.NO_DEMAND
+    elif position.on_hand == 0:
+        # Also when a delivery is on its way: customers find an empty shelf today.
+        urgency = Urgency.OUT
+    elif suggested:
+        urgency = Urgency.ORDER_NOW
     elif order_by is not None and (order_by - today).days <= policy.soon_days:
         urgency = Urgency.SOON
     elif position.on_hand > daily * policy.excess_days:

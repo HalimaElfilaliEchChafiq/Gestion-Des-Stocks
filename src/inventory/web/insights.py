@@ -121,7 +121,7 @@ def unusual(request: AppRequest) -> HttpResponse:
 def refresh(request: AppRequest) -> HttpResponse:
     """Ask the worker for a new analysis."""
     if request.method == "POST":
-        running = ForecastRun.objects.filter(status=ForecastRun.Status.RUNNING).exists()
+        running = analysis.is_running()
         if running:
             messages.info(request, "An analysis is already running.")
         else:
