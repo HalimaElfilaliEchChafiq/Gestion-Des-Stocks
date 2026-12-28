@@ -1,0 +1,81 @@
+{% extends "base.html" %}{% load static %}
+{% block body %}
+<body x-data="shell" x-on:keydown.window="keys" x-on:open-assistant.window="openAssistant">
+  <a class="skip" href="#content">Skip to the content</a>
+  <div class="min-h-screen lg:grid lg:grid-cols-[232px_minmax(0,1fr)]">
+    <aside class="side fixed inset-y-0 left-0 z-30 w-[232px] max-lg:-translate-x-full max-lg:transition-transform max-lg:duration-200" x-bind:class="{ 'translate-x-0!': menuOpen }">
+      <div class="flex h-full flex-col overflow-y-auto px-3 py-4">
+        <a href="{% url 'dashboard' %}" class="mb-5 flex items-center gap-2.5 px-2 text-lg font-semibold text-side-ink">
+          <img src="{% static 'app/logo.svg' %}" width="30" height="30" alt=""><span class="min-w-0 leading-tight">StockPilot<span class="block truncate text-xs font-normal text-side-ink-2">{{ company }}</span></span>
+        </a>
+        <button type="button" class="mb-2 flex h-9 items-center gap-2 rounded-md border border-side-2 px-2.5 text-left transition-colors duration-150 hover:bg-side-2 hover:text-side-ink" x-on:click="openPalette">
+          {% icon "search" %}<span class="flex-1">Search</span><kbd class="font-mono text-xs">Ctrl K</kbd>
+        </button>
+        <button type="button" class="mb-5 flex h-9 items-center gap-2 rounded-md bg-amber px-2.5 text-left font-medium text-side transition-colors duration-150 hover:bg-ochre-soft" x-on:click="openAssistant">
+          {% icon "message-circle-question-mark" %}<span class="flex-1">Ask StockPilot</span><kbd class="font-mono text-xs font-normal">Ctrl J</kbd>
+        </button>
+        <nav aria-label="Main" class="flex flex-col gap-4">
+          {% for title, links in navigation %}
+          <div>
+            {% if title %}<p class="mb-1 px-2.5 text-xs font-medium">{{ title }}</p>{% endif %}
+            <ul class="flex flex-col gap-0.5">
+              {% for link in links %}
+              <li><a class="side-link" href="{% url link.url_name %}" {% if current_view|belongs_to:link.prefix %}aria-current="page"{% endif %}>{% icon link.icon %}{{ link.label }}</a></li>
+              {% endfor %}
+            </ul>
+          </div>
+          {% endfor %}
+        </nav>
+        <div class="mt-auto flex items-center gap-2.5 pt-6">
+          <a href="{% url 'account' %}" class="flex min-w-0 flex-1 items-center gap-2.5 rounded-md p-1.5 transition-colors duration-150 hover:bg-side-2">
+            <span class="grid size-8 shrink-0 place-items-center rounded-full bg-side-2 text-sm font-semibold text-amber" aria-hidden="true">{{ user|initials }}</span>
+            <span class="min-w-0 leading-tight"><span class="block truncate font-medium text-side-ink">{{ user|person }}</span><span class="block truncate text-sm">{{ access.role|default:"No role" }}</span></span>
+          </a>
+          <form method="post" action="{% url 'logout' %}">{% csrf_token %}<button class="grid size-8 place-items-center rounded-md transition-colors duration-150 hover:bg-side-2 hover:text-side-ink" aria-label="Sign out" title="Sign out">{% icon "log-out" %}</button></form>
+        </div>
+      </div>
+    </aside>
+    <button type="button" class="fixed inset-0 z-20 bg-side/50 lg:hidden" x-show="menuOpen" x-cloak x-on:click="closeMenu" aria-label="Close the menu"></button>
+    <div class="min-w-0 lg:col-start-2">
+      <div class="topbar flex h-13 items-center gap-2 border-b border-line px-4 lg:hidden">
+        <button type="button" class="btn btn-quiet btn-icon" x-on:click="toggleMenu" aria-label="Open the menu">{% icon "menu" %}</button>
+        <span class="flex-1 font-semibold">StockPilot</span>
+        <button type="button" class="btn btn-quiet btn-icon" x-on:click="openPalette" aria-label="Search">{% icon "search" %}</button>
+        <button type="button" class="btn btn-quiet btn-icon" x-on:click="openAssistant" aria-label="Ask StockPilot">{% icon "message-circle-question-mark" %}</button>
+      </div>
+      <main id="content" tabindex="-1" class="mx-auto max-w-[1560px] px-4 pt-5 pb-24 outline-none sm:px-8 sm:pt-7">
+        {% block content %}{% endblock %}
+      </main>
+    </div>
+  </div>
+
+  <aside class="drawer no-print" data-open="false" x-bind:data-open="assistantState" x-on:keydown.escape="closeAssistant" aria-label="Ask StockPilot">
+    <div class="flex h-14 shrink-0 items-center gap-2 border-b border-line pr-3 pl-5">
+      <h2 class="flex-1">Ask StockPilot</h2>
+      <button type="button" class="btn btn-quiet btn-icon" x-on:click="closeAssistant" aria-label="Close the assistant">{% icon "x" %}</button>
+    </div>
+    <div id="assistant-body" class="flex min-h-0 flex-1 flex-col" data-url="{% url 'assistant' %}">
+      <div class="space-y-3 p-5" aria-hidden="true"><div class="skeleton h-5 w-2/3"></div><div class="skeleton h-9"></div><div class="skeleton h-9"></div></div>
+    </div>
+  </aside>
+
+  <dialog id="palette" class="palette" x-data="palette" x-on:click="dismiss" aria-label="Search">
+    <div class="flex items-center gap-3 border-b border-line px-4">
+      {% icon "search" "text-ink-3" %}
+      <input id="palette-input" name="q" type="text" x-ref="input" class="h-13 flex-1 bg-transparent text-lg outline-none" placeholder="Product, SKU, order or page" autocomplete="off" spellcheck="false"
+        role="combobox" aria-expanded="true" aria-controls="palette-results" aria-label="Product, SKU, order or page"
+        hx-get="{% url 'search' %}" hx-trigger="input changed delay:120ms, palette-open" hx-target="#palette-results" hx-sync="this:replace"
+        x-on:keydown="move">
+      <kbd class="font-mono text-xs text-ink-3">Esc</kbd>
+    </div>
+    <div id="palette-results" class="max-h-[52vh] overflow-y-auto p-2" role="listbox" aria-label="Results" x-on:htmx:after-settle="refresh"></div>
+  </dialog>
+
+  <dialog id="sheet" class="sheet" x-data="sheet" x-on:click="dismiss" x-on:close-dialog.window="hide" x-on:htmx:after-settle="show" aria-label="Form"><div id="sheet-body"></div></dialog>
+
+  <ul id="messages" hidden>{% for message in messages %}<li data-kind="{% if message.level_tag == 'error' %}error{% else %}success{% endif %}">{{ message }}</li>{% endfor %}</ul>
+  <div class="no-print pointer-events-none fixed bottom-6 left-1/2 z-50 flex w-[min(30rem,calc(100vw-2rem))] -translate-x-1/2 flex-col gap-2" role="status" aria-live="polite" x-data="toasts" x-on:notify.window="add">
+    <template x-for="item in list" x-bind:key="item.id"><p class="toast"><svg class="icon text-amber" aria-hidden="true"><use x-bind:href="item.kind === 'error' ? '{% static 'app/icons.svg' %}#triangle-alert' : '{% static 'app/icons.svg' %}#circle-check'"></use></svg><span x-text="item.text"></span></p></template>
+  </div>
+</body>
+{% endblock %}

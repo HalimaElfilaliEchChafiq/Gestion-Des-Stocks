@@ -1,0 +1,13 @@
+{% if kind == "check" %}<div>
+  <label class="flex items-center gap-2.5 font-medium">{{ control }}{{ field.label }}</label>
+  {% if hint %}<p class="mt-1 text-sm text-ink-3" id="{{ field.id_for_label }}-help">{{ hint }}</p>{% endif %}
+</div>{% elif kind == "checks" %}<fieldset>
+  <legend class="mb-1.5 font-medium">{{ field.label }}</legend>
+  <div class="flex flex-wrap gap-2">{% for option in field %}<label class="choice">{{ option.tag }}{{ option.choice_label }}</label>{% endfor %}</div>
+  {% if hint %}<p class="mt-1 text-sm text-ink-3">{{ hint }}</p>{% endif %}
+</fieldset>{% else %}<div>
+  <label class="mb-1.5 flex items-baseline justify-between font-medium" for="{{ field.id_for_label }}">{{ field.label }}{% if optional %}<span class="text-sm font-normal text-ink-3">optional</span>{% endif %}</label>
+  {{ control }}
+  {% for error in field.errors %}<p class="mt-1.5 text-sm font-medium text-danger" id="{{ field.id_for_label }}-error">{{ error }}</p>{% endfor %}
+  {% if hint %}<p class="mt-1.5 text-sm text-ink-3" id="{{ field.id_for_label }}-help">{{ hint }}</p>{% endif %}
+</div>{% endif %}

@@ -5,7 +5,10 @@ from django.shortcuts import render
 
 
 def _page(request: HttpRequest, status: int, title: str, text: str) -> HttpResponse:
-    context = {"status": status, "title": title, "text": text}
+    user = getattr(request, "user", None)
+    # Visitors see the message without the navigation, which needs a person.
+    frame = "app.html" if user is not None and user.is_authenticated else "errors/_plain.html"
+    context = {"status": status, "title": title, "text": text, "frame": frame}
     return render(request, "errors/error.html", context, status=status)
 
 

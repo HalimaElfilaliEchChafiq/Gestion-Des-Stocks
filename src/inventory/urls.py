@@ -1,5 +1,65 @@
 """Addresses of the web pages."""
 
-from django.urls import URLPattern
+from django.contrib.auth.views import LogoutView
+from django.urls import path
 
-urlpatterns: list[URLPattern] = []
+from inventory.web import (
+    account,
+    assistant,
+    dashboard,
+    imports,
+    insights,
+    orders,
+    products,
+    search,
+    setup,
+    stock,
+    system,
+)
+
+urlpatterns = [
+    path("", dashboard.overview, name="dashboard"),
+    path("overview/activity/", dashboard.activity, name="dashboard_activity"),
+    path("products/", products.product_list, name="product_list"),
+    path("products/export/", products.export, name="product_export"),
+    path("products/new/", products.create, name="product_create"),
+    path("products/<int:pk>/", products.detail, name="product_detail"),
+    path("products/<int:pk>/edit/", products.edit, name="product_edit"),
+    path("products/<int:pk>/stock/", products.stock_panel, name="product_stock"),
+    path("products/<int:pk>/ledger/", products.ledger, name="product_ledger"),
+    path("movements/", stock.movement_list, name="movement_list"),
+    path("movements/export/", stock.export, name="movement_export"),
+    path("movements/new/<int:pk>/", stock.move, name="movement_new"),
+    path("scan/", stock.scan, name="scan"),
+    path("scan/find/", stock.scan_find, name="scan_find"),
+    path("scan/<int:pk>/", stock.scan_move, name="scan_move"),
+    path("replenishment/", orders.board, name="replenishment"),
+    path("orders/", orders.order_list, name="order_list"),
+    path("orders/<int:pk>/", orders.detail, name="order_detail"),
+    path("orders/<int:pk>/<slug:step>/", orders.step, name="order_step"),
+    path("insights/", insights.classes, name="insights"),
+    path("insights/forecasts/", insights.forecasts, name="insights_forecasts"),
+    path("insights/unusual/", insights.unusual, name="insights_unusual"),
+    path("insights/refresh/", insights.refresh, name="insights_refresh"),
+    path("imports/", imports.import_list, name="import_list"),
+    path("imports/template/", imports.template_file, name="import_template"),
+    path("imports/<int:pk>/", imports.detail, name="import_detail"),
+    path("labels/", products.labels, name="labels"),
+    path("setup/", setup.overview, name="setup"),
+    path("setup/<slug:kind>/new/", setup.edit, name="setup_new"),
+    path("setup/<slug:kind>/<int:pk>/", setup.edit, name="setup_edit"),
+    path("people/", setup.people, name="people"),
+    path("people/new/", setup.person, name="people_new"),
+    path("people/<int:pk>/", setup.person, name="people_edit"),
+    path("audit/", setup.audit_log, name="audit"),
+    path("search/", search.palette, name="search"),
+    path("assistant/", assistant.panel, name="assistant"),
+    path("account/", account.profile, name="account"),
+    path("account/tokens/<int:pk>/revoke/", account.revoke, name="token_revoke"),
+    path("login/", account.SignIn.as_view(), name="login"),
+    path("logout/", LogoutView.as_view(), name="logout"),
+    path("health/live/", system.live, name="health"),
+    path("health/ready/", system.ready, name="health_ready"),
+    path("metrics/", system.metrics, name="metrics"),
+    path("components/", system.components, name="components"),
+]

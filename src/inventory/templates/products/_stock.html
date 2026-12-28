@@ -1,0 +1,43 @@
+<div class="grid border-y border-line sm:grid-cols-[repeat(auto-fit,minmax(16rem,1fr))]">
+  {% for site, quantity, line in sites %}
+  <div class="relative py-4 pr-5 {% if not forloop.first %}border-line max-sm:border-t sm:border-l sm:pl-6{% endif %}" {% if site == warehouse %}aria-current="true"{% endif %}>
+    <div class="flex items-center justify-between gap-3"><a class="font-medium {% if site == warehouse %}text-ink{% else %}link{% endif %}" href="{{ product.get_absolute_url }}?warehouse={{ site.code }}">{{ site.name }}</a>{% if line %}{% pill line.advice.urgency %}{% endif %}</div>
+    <p class="mt-1 flex items-baseline gap-2"><a class="number-link text-2xl font-semibold tracking-tight {% if quantity == 0 %}text-danger{% endif %}" href="{% url 'product_detail' product.pk %}?warehouse={{ site.code }}#ledger" hx-get="{% url 'product_ledger' product.pk %}?warehouse={{ site.code }}" hx-target="#ledger" hx-swap="innerHTML show:#ledger:top" title="Show the movements that make this number">{{ quantity|qty }}</a><span class="text-ink-2">on the shelf{% if line and line.on_order %}, {{ line.on_order|qty }} on order{% endif %}</span></p>
+    {% if site == warehouse %}<span class="absolute inset-x-0 -bottom-px h-0.5 bg-accent {% if not forloop.first %}sm:left-6{% endif %}"></span>{% endif %}
+  </div>
+  {% endfor %}
+  <div class="flex items-center gap-2 py-4 max-sm:border-t sm:border-l sm:border-line sm:pl-6">
+    {% if movable %}
+    <button type="button" class="btn btn-primary" hx-get="{% url 'movement_new' product.pk %}?kind=receipt&amp;warehouse={{ warehouse.code }}" hx-target="#sheet-body">{% icon "package-plus" %}Receive</button>
+    <button type="button" class="btn" hx-get="{% url 'movement_new' product.pk %}?kind=sale&amp;warehouse={{ warehouse.code }}" hx-target="#sheet-body">{% icon "shopping-cart" %}Sell</button>
+    <button type="button" class="btn" hx-get="{% url 'movement_new' product.pk %}?kind={% if sites|length > 1 and access.adjusts_stock %}transfer{% else %}issue{% endif %}&amp;warehouse={{ warehouse.code }}" hx-target="#sheet-body">More</button>
+    {% else %}<p class="text-ink-2">{{ total|qty }} in all warehouses</p>{% endif %}
+  </div>
+</div>
+{% if row %}
+<div class="mt-8 grid grid-cols-1 gap-x-12 gap-y-8 xl:grid-cols-[minmax(0,1fr)_340px]">
+  <section aria-labelledby="forecast-title">
+    <h2 id="forecast-title">Demand and stock in {{ warehouse.name }}</h2>
+    {{ chart|json_script:"forecast-data" }}
+    <div class="mt-3 h-[430px]" data-chart="forecast" data-source="forecast-data" role="img" aria-label="Past demand, forecast with an 80 % band and the expected stock. {% if row.advice.stockout_on %}The stock runs out on {{ row.advice.stockout_on|day }}.{% else %}The stock lasts longer than the forecast.{% endif %}"></div>
+  </section>
+  <section aria-labelledby="advice-title">
+    <h2 id="advice-title">Advice</h2>
+    {% if row.advice.needs_order %}
+    <p class="mt-3 text-xl leading-snug font-semibold text-balance">Order {{ row.advice.suggested_quantity|qty }} pieces {% if row.advice.order_by %}{{ row.advice.order_by|in_days }}{% else %}today{% endif %}.</p>
+    <p class="mt-2 text-ink-2">{% if row.on_hand == 0 %}The shelf is empty{% elif row.advice.stockout_on %}The shelf is empty on {{ row.advice.stockout_on|day }}{% else %}The stock is below the reorder point{% endif %} and {{ product.supplier.name }} needs {{ product.lead_days }} days.</p>
+    {% if access.manages_orders %}<form method="post" action="{% url 'replenishment' %}" class="mt-4">{% csrf_token %}<input type="hidden" name="pick" value="{{ product.pk }}:{{ warehouse.pk }}"><input type="hidden" name="qty-{{ product.pk }}-{{ warehouse.pk }}" value="{{ row.advice.suggested_quantity }}"><button class="btn btn-primary">{% icon "file-plus" %}Create draft order</button></form>{% endif %}
+    {% elif row.advice.urgency == "no demand" %}<p class="mt-3 text-ink-2">Almost nothing is expected to sell in the next weeks. Do not order.</p>
+    {% elif row.advice.urgency == "excess" %}<p class="mt-3 text-ink-2">The stock covers more than six months. Do not order, and consider a transfer or a promotion.</p>
+    {% else %}<p class="mt-3 text-xl leading-snug font-semibold text-balance">{% if row.advice.order_by %}Order by {{ row.advice.order_by|day }}.{% else %}Nothing to order.{% endif %}</p><p class="mt-2 text-ink-2">{% if row.advice.stockout_on %}The shelf is empty on {{ row.advice.stockout_on|day }} without a new delivery.{% else %}The stock lasts longer than the forecast of nine weeks.{% endif %}</p>{% endif %}
+    <dl class="mt-6 grid grid-cols-[1fr_auto] border-t border-line">
+      {% if chart %}<dt class="border-b border-line py-2 text-ink-2">Expected per day</dt><dd class="border-b border-line py-2 text-right font-medium">{{ row.advice.daily_demand|one_decimal }}</dd>{% endif %}
+      <dt class="border-b border-line py-2 text-ink-2">Demand until a delivery</dt><dd class="border-b border-line py-2 text-right font-medium">{{ row.advice.lead_demand|one_decimal }}</dd>
+      <dt class="border-b border-line py-2 text-ink-2">+ Safety stock <span class="text-sm text-ink-3">for a {{ row.advice.service_level|percent }} service level</span></dt><dd class="border-b border-line py-2 text-right font-medium">{{ row.advice.safety_stock|qty }}</dd>
+      <dt class="border-b border-line py-2 font-medium">= Reorder point</dt><dd class="border-b border-line py-2 text-right font-semibold">{{ row.advice.reorder_point|qty }}</dd>
+      <dt class="border-b border-line py-2 text-ink-2">Economic order size</dt><dd class="border-b border-line py-2 text-right font-medium">{{ row.advice.order_quantity|qty }}</dd>
+      <dt class="py-2 text-ink-2">Usual error of a week</dt><dd class="py-2 text-right font-medium">{{ row.forecast.mae|one_decimal }}</dd>
+    </dl>
+  </section>
+</div>
+{% else %}<div class="empty mt-8 rounded-lg border border-dashed border-line-strong">{% icon "chart-line" %}<h2>No forecast for this product</h2><p class="max-w-md">The nightly analysis adds one as soon as there are movements for it.</p></div>{% endif %}

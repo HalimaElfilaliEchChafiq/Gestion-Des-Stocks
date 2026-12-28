@@ -1,0 +1,18 @@
+<section aria-labelledby="scanned-title">
+  <div class="flex items-start gap-5">{% picture product 88 %}<div class="min-w-0"><h2 id="scanned-title" class="text-xl"><a class="hover:underline" href="{{ product.get_absolute_url }}">{{ product.name }}</a></h2><p class="mt-0.5 text-ink-2"><span class="code">{{ product.sku }}</span></p></div></div>
+  {% if done %}<div class="note note-success mt-5 text-lg" role="status">{% icon "circle-check" %}<p class="font-medium">{{ done }}</p></div>{% endif %}
+  {% if problem %}<div class="note note-error mt-5 text-lg" role="alert">{% icon "circle-x" %}<p class="font-medium">{{ problem }}</p></div>{% endif %}
+  {% if warehouse %}
+  <form class="mt-5" hx-post="{% url 'scan_move' product.pk %}" hx-target="#found" hx-disabled-elt="find button[type=submit]" x-data="stepper">
+    <div class="flex flex-wrap items-end justify-between gap-5 border-y border-line py-5">
+      <div><p class="eyebrow">On the shelf in {{ warehouse.name }}</p><p class="mt-1 text-[3.5rem] leading-none font-semibold tracking-tight {% if on_hand == 0 %}text-danger{% endif %}" data-on-hand>{{ on_hand|qty }}</p>{% for site, quantity in elsewhere %}<p class="mt-2 text-sm text-ink-3">{{ quantity|qty }} in {{ site.name }}</p>{% endfor %}</div>
+      {% if warehouses|length > 1 %}<div><label class="mb-1.5 block text-sm text-ink-3" for="scan-site">Warehouse</label><select class="input" id="scan-site" name="warehouse" hx-get="{% url 'scan_find' %}?code={{ product.sku|urlencode }}" hx-trigger="change" hx-target="#found" hx-include="this">{% for w in warehouses %}<option value="{{ w.code }}" {% if w == warehouse %}selected{% endif %}>{{ w.name }}</option>{% endfor %}</select></div>{% else %}<input type="hidden" name="warehouse" value="{{ warehouse.code }}">{% endif %}
+    </div>
+    <fieldset class="mt-5"><legend class="sr-only">Movement</legend><div class="grid grid-cols-2 gap-2 sm:grid-cols-4">{% for value, label in form.fields.kind.choices %}{% if value != "transfer" and value != "count" %}<label class="choice h-12 justify-center"><input class="sr-only" type="radio" name="kind" value="{{ value }}" {% if kind == value %}checked{% endif %}>{{ label }}</label>{% endif %}{% endfor %}</div></fieldset>
+    <div class="mt-4 flex gap-2"><button type="button" class="btn h-12 w-12 px-0" x-on:click="less" aria-label="One less">{% icon "minus" %}</button><input class="input h-12 w-28 text-center text-xl font-semibold" type="number" name="quantity" min="1" step="1" value="1" inputmode="numeric" x-ref="quantity" aria-label="Pieces"><button type="button" class="btn h-12 w-12 px-0" x-on:click="more" aria-label="One more">{% icon "plus" %}</button><button type="submit" class="btn btn-primary btn-lg flex-1">Confirm</button></div>
+    {{ form.request_key }}
+  </form>
+  {% else %}<p class="note note-warning mt-5">No warehouse is assigned to you. Ask an administrator.</p>{% endif %}
+  <h3 class="mt-8">Last movements here</h3>
+  <ul class="mt-1">{% for m in recent %}<li class="flex items-center gap-3 border-b border-line py-2.5"><span class="text-ink-3">{% movement_icon m.kind %}</span><span class="flex-1">{{ m.get_kind_display }} <span class="text-ink-3">by {{ m.recorded_by|person }}, {{ m.occurred_at|ago }}</span></span><span class="font-mono font-medium">{{ m.quantity|signed }}</span><span class="w-14 text-right font-mono text-ink-3">{{ m.balance_after|qty }}</span></li>{% empty %}<li class="py-2 text-ink-2">None yet.</li>{% endfor %}</ul>
+</section>

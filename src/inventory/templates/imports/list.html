@@ -1,0 +1,11 @@
+{% extends "app.html" %}
+{% block title %}Import, StockPilot{% endblock %}
+{% block content %}
+<h1>Import products and quantities</h1>
+<p class="mt-1 max-w-prose text-ink-2">The file is checked row by row first. Nothing is saved until you confirm.</p>
+<div class="mt-7 grid grid-cols-1 gap-x-14 gap-y-10 lg:grid-cols-[minmax(0,460px)_minmax(0,1fr)]">
+  <form method="post" enctype="multipart/form-data" class="space-y-5">{% csrf_token %}{% field form.file %}{% field form.warehouse %}<button class="btn btn-primary">{% icon "file-search" %}Check the file</button></form>
+  <section><h2>Columns</h2><p class="mt-1 text-ink-2">The order does not matter. <a class="link" href="{% url 'import_template' %}">Download an empty file</a>, or export the products and change that file.</p><ul class="mt-4 flex flex-wrap gap-2">{% for name in columns %}<li class="code rounded-sm bg-canvas px-2 py-1">{{ name }}</li>{% endfor %}</ul></section>
+</div>
+<section class="mt-12"><h2>Earlier files</h2>{% if batches %}<div class="scroll-x mt-1"><table class="table"><thead><tr><th>File</th><th>Warehouse</th><th>Status</th><th>Uploaded</th><th>Person</th></tr></thead><tbody>{% for b in batches %}<tr><td><a class="link" href="{% url 'import_detail' b.pk %}">{{ b.file_name }}</a></td><td>{{ b.warehouse.name }}</td><td><span class="pill {% if b.status == 'applied' %}pill-success{% elif b.status == 'preview' %}pill-info{% else %}pill-neutral{% endif %}">{{ b.get_status_display }}</span></td><td>{{ b.created_at|moment }}</td><td>{{ b.uploaded_by|person }}</td></tr>{% endfor %}</tbody></table></div>{% else %}<p class="mt-2 text-ink-2">No file yet.</p>{% endif %}</section>
+{% endblock %}

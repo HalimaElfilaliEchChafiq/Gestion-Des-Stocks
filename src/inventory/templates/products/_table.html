@@ -1,0 +1,20 @@
+{% if rows %}
+<div class="scroll-x"><table class="table">
+  <thead><tr>
+    <th>{% sortable "Product" "name" %}</th><th>{% sortable "SKU" "sku" %}</th><th>{% sortable "Class" "value" %}</th>
+    {% for w in warehouses %}<th class="n">{{ w.name }}</th>{% endfor %}<th class="n">{% sortable "Total" "stock" %}</th>
+    <th class="n">Cover</th><th>State</th><th class="n">{% sortable "Cost" "cost" %}</th><th class="n">{% sortable "Price, MAD" "price" %}</th>
+  </tr></thead>
+  <tbody>{% for row in rows %}<tr>
+    <td><a class="flex items-center gap-3" href="{{ row.product.get_absolute_url }}">{% picture row.product 36 %}<span class="min-w-0"><span class="block max-w-[26rem] truncate font-medium hover:underline">{{ row.product.name }}</span><span class="block text-sm text-ink-3">{{ row.product.category.name }}</span></span></a></td>
+    <td class="code whitespace-nowrap">{{ row.product.sku }}</td>
+    <td>{% if row.product.classification %}<span class="class-tag">{{ row.product.classification }}</span>{% else %}–{% endif %}</td>
+    {% for warehouse, quantity in row.levels %}<td class="n"><a class="number-link {% if quantity == 0 %}text-danger{% endif %}" href="{{ row.product.get_absolute_url }}?warehouse={{ warehouse.code }}#ledger" title="Movements in {{ warehouse.name }}">{{ quantity|qty }}</a></td>{% endfor %}
+    <td class="n font-semibold">{{ row.total|qty }}</td>
+    <td class="n whitespace-nowrap">{% if row.advice and row.advice.days_of_cover is not None %}{% if row.advice.days_of_cover > 365 %}over a year{% else %}{{ row.advice.days_of_cover|qty }} days{% endif %}{% else %}–{% endif %}</td>
+    <td>{% if row.advice %}{% pill row.advice.urgency %}{% else %}<span class="text-ink-3">No forecast</span>{% endif %}</td>
+    <td class="n">{{ row.product.unit_cost|money }}</td><td class="n">{{ row.product.sale_price|money }}</td></tr>{% endfor %}</tbody>
+</table></div>
+{% include "ui/pages.html" %}
+<p class="mt-3 text-sm text-ink-3">Cover and state describe the warehouse that runs out first.</p>
+{% else %}<div class="empty">{% icon "package-search" %}<h2>No product matches</h2><p>Remove a filter or search for a part of the name.</p><a class="btn mt-2" href="{% url 'product_list' %}">Show all products</a></div>{% endif %}

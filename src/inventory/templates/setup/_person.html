@@ -1,0 +1,5 @@
+<form hx-post="{% if instance %}{% url 'people_edit' instance.pk %}{% else %}{% url 'people_new' %}{% endif %}" hx-target="#sheet-body">
+  <div class="flex items-center justify-between border-b border-line px-6 py-4"><h2>{% if instance %}{{ instance|person }}{% else %}New person{% endif %}</h2><button type="button" class="btn btn-quiet btn-icon -mr-2" data-close aria-label="Close">{% icon "x" "pointer-events-none" %}</button></div>
+  <div class="grid gap-5 px-6 py-5 sm:grid-cols-2">{% for error in form.non_field_errors %}<div class="note note-error sm:col-span-2" role="alert">{% icon "circle-alert" %}<p>{{ error }}</p></div>{% endfor %}{% field form.first_name %}{% field form.last_name %}{% field form.username %}{% field form.email %}<div class="sm:col-span-2">{% field form.role %}</div><div class="sm:col-span-2">{% field form.warehouses %}</div><div class="sm:col-span-2">{% field form.password %}</div>{% field form.is_active %}</div>
+  <div class="flex justify-end gap-2 border-t border-line px-6 py-4"><button type="button" class="btn btn-quiet" data-close>Cancel</button><button class="btn btn-primary">Save</button></div>
+</form>

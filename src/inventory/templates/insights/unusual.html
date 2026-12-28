@@ -1,0 +1,7 @@
+{% extends "app.html" %}
+{% block title %}Unusual movements, StockPilot{% endblock %}
+{% block content %}{% include "insights/_head.html" %}
+<p class="mt-7 max-w-prose text-ink-2">Sales and uses of the last {{ days }} days whose quantity is far above the usual one: a typing error, or an exceptional customer. They are limited before the forecast, so one of them does not inflate the next orders.</p>
+{% if results %}<div class="scroll-x mt-5"><table class="table"><thead><tr><th>Date</th><th>Product</th><th>Warehouse</th><th>Movement</th><th>Person</th><th class="n">Pieces</th><th class="n">Typical</th></tr></thead><tbody>
+{% for f in results %}<tr><td class="whitespace-nowrap">{{ f.movement.occurred_at|moment }}</td><td><a class="font-medium hover:underline" href="{{ f.movement.product.get_absolute_url }}?warehouse={{ f.movement.warehouse.code }}#ledger">{{ f.movement.product.name }}</a> <span class="code text-ink-3">{{ f.movement.product.sku }}</span></td><td>{{ f.movement.warehouse.name }}</td><td>{{ f.movement.get_kind_display }}</td><td>{{ f.movement.recorded_by|person }}</td><td class="n font-mono font-semibold text-warning">{{ f.movement.quantity|signed }}</td><td class="n font-mono text-ink-2">{{ f.typical_quantity|qty }}</td></tr>{% endfor %}</tbody></table></div>{% include "ui/pages.html" %}
+{% else %}<div class="empty">{% icon "circle-check" %}<p>No quantity stands out.</p></div>{% endif %}{% endblock %}

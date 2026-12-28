@@ -1,0 +1,17 @@
+{% extends "app.html" %}
+{% block title %}Analysis, StockPilot{% endblock %}
+{% block content %}{% include "insights/_head.html" %}
+<div class="mt-7 grid grid-cols-1 gap-x-14 gap-y-10 xl:grid-cols-[520px_minmax(0,1fr)]">
+  <section aria-label="Matrix">
+    <table class="w-full table-fixed border-separate border-spacing-1.5">
+      <thead><tr><td class="w-16 sm:w-32"></td>{% for x, text in "XYZ"|make_list|matrix_heads %}<th scope="col" class="pb-1 text-left align-bottom font-normal"><span class="block text-lg font-semibold">{{ x }}</span><span class="text-sm text-ink-3">{{ text }}</span></th>{% endfor %}</tr></thead>
+      <tbody>{% for row in matrix %}<tr><th scope="row" class="pr-3 text-left align-middle font-normal"><span class="block text-lg font-semibold">{{ row.abc }}</span><span class="text-sm text-ink-3">{% if row.abc == "A" %}80 % of the yearly value{% elif row.abc == "B" %}the next 15 %{% else %}the last 5 %{% endif %}</span></th>
+        {% for cell in row.cells %}<td class="p-0"><a href="?class={{ cell.name }}" hx-boost="true" class="relative flex h-28 flex-col justify-between rounded-md p-3 text-ink transition-shadow duration-150 {% if cell.name == chosen %}shadow-[inset_0_0_0_2px_var(--color-accent)]{% else %}hover:shadow-[inset_0_0_0_1px_var(--color-line-strong)]{% endif %}" {% if cell.name == chosen %}aria-current="true"{% endif %} style="background: color-mix(in srgb, var(--color-accent) calc(4% + {{ cell.weight }}% * 0.26), var(--color-paper))"><span class="code">{{ cell.name }}</span><span><span class="text-xl font-semibold">{{ cell.count }}</span> <span class="text-sm text-ink-2 max-sm:sr-only">products</span><span class="block text-sm text-ink-2">{{ cell.share|percent }}<span class="max-sm:sr-only"> of value</span></span></span></a></td>{% endfor %}</tr>{% endfor %}</tbody>
+    </table>
+    <p class="mt-4 text-sm text-ink-3">Rows rank products by the cost of what is consumed in a year. Columns measure how much the weekly demand moves around its average.</p>
+  </section>
+  <section aria-labelledby="class-title"><h2 id="class-title">Class {{ chosen }}</h2><p class="mt-1 text-ink-2">{{ advice }}</p>
+    {% if products %}<div class="scroll-x mt-3"><table class="table"><thead><tr><th>Product</th><th>Category</th><th class="n">Stock</th><th class="n">Variation</th><th class="n">Yearly value, {{ currency }}</th></tr></thead><tbody>
+    {% for product in products %}<tr><td><a class="flex items-center gap-3" href="{{ product.get_absolute_url }}">{% picture product 32 %}<span class="font-medium hover:underline">{{ product.name }}</span></a></td><td class="text-ink-2">{{ product.category.name }}</td><td class="n">{{ product.stock_total|qty }}</td><td class="n">{{ product.classification.variation|percent }}</td><td class="n font-medium">{{ product.classification.yearly_value|floatformat:"0g" }}</td></tr>{% endfor %}</tbody></table></div>
+    {% else %}<div class="empty">{% icon "grid-3x3" %}<p>No product is in this class.</p></div>{% endif %}</section>
+</div>{% endblock %}

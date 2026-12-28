@@ -1,0 +1,28 @@
+{% extends "app.html" %}
+{% block title %}Products, StockPilot{% endblock %}
+{% block content %}
+<header class="flex flex-wrap items-center justify-between gap-4">
+  <h1>Products</h1>
+  <div class="flex gap-2">
+    <div class="relative" x-data="dropdown" x-on:click.outside="close" x-on:keydown.escape="close">
+      <button type="button" class="btn" x-on:click="toggle" x-bind:aria-expanded="expanded">{% icon "download" %}Export{% icon "chevron-down" %}</button>
+      <div class="menu" x-show="open" x-cloak>
+        <a href="{% url 'product_export' %}{% qs format='xlsx' %}">{% icon "file-spreadsheet" %}Excel workbook</a>
+        <a href="{% url 'product_export' %}{% qs format='csv' %}">{% icon "file-text" %}CSV file</a>
+      </div>
+    </div>
+    {% if access.manages_catalogue %}<a class="btn btn-primary" href="{% url 'product_create' %}">{% icon "plus" %}New product</a>{% endif %}
+  </div>
+</header>
+<form class="mt-5 flex flex-wrap items-center gap-2" role="search" action="{% url 'product_list' %}" hx-get="{% url 'product_list' %}" hx-target="#table" hx-push-url="true" hx-trigger="input changed delay:250ms from:[data-search], change from:select, submit" hx-indicator="#table">
+  <div class="relative w-full sm:w-80"><span class="absolute top-2.5 left-3 text-ink-3">{% icon "search" %}</span>
+    <input class="input pl-9" type="search" name="q" data-search value="{{ request.GET.q }}" placeholder="Name, SKU or barcode" aria-label="Name, SKU or barcode"></div>
+  <select class="input w-auto" name="category" aria-label="Category"><option value="">All categories</option>{% for c in categories %}<option value="{{ c.pk }}" {% if request.GET.category == c.pk|slugify %}selected{% endif %}>{{ c.name }}</option>{% endfor %}</select>
+  <select class="input w-auto" name="supplier" aria-label="Supplier"><option value="">All suppliers</option>{% for s in suppliers %}<option value="{{ s.pk }}" {% if request.GET.supplier == s.pk|slugify %}selected{% endif %}>{{ s.name }}</option>{% endfor %}</select>
+  <select class="input w-auto" name="class" aria-label="Class"><option value="">All classes</option>{% for c in classes %}<option {% if request.GET.class == c %}selected{% endif %}>{{ c }}</option>{% endfor %}</select>
+  <select class="input w-auto" name="state" aria-label="State"><option value="">Active products</option><option value="empty" {% if request.GET.state == "empty" %}selected{% endif %}>Empty in a warehouse</option><option value="inactive" {% if request.GET.state == "inactive" %}selected{% endif %}>Inactive products</option></select>
+  {% if request.GET.sort %}<input type="hidden" name="sort" value="{{ request.GET.sort }}">{% endif %}
+  <noscript><button class="btn">Filter</button></noscript>
+</form>
+<div id="table" class="fade mt-4">{% include "products/_table.html" %}</div>
+{% endblock %}

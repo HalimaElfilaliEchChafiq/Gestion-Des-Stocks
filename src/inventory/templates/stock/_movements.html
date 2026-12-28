@@ -1,0 +1,7 @@
+{% if results %}<div class="scroll-x"><table class="table">
+  <thead><tr><th>Date</th><th>Movement</th><th>Product</th><th>Warehouse</th><th>Person</th><th>Reference</th><th class="n">Pieces</th><th class="n">Balance</th></tr></thead>
+  <tbody>{% for m in results %}<tr><td class="whitespace-nowrap">{{ m.occurred_at|moment }}</td><td><span class="flex items-center gap-2 whitespace-nowrap">{% movement_icon m.kind %}{{ m.get_kind_display }}</span>{% if m.reason %}<span class="block text-sm text-ink-3">{{ m.reason }}</span>{% endif %}</td>
+    <td><a class="font-medium hover:underline" href="{{ m.product.get_absolute_url }}?warehouse={{ m.warehouse.code }}">{{ m.product.name }}</a> <span class="code text-ink-3">{{ m.product.sku }}</span></td><td>{{ m.warehouse.name }}</td><td class="whitespace-nowrap">{{ m.recorded_by|person }}</td><td class="code whitespace-nowrap">{{ m.reference|default:"–" }}</td>
+    <td class="n font-mono font-medium {% if m.quantity > 0 %}text-success{% endif %}">{{ m.quantity|signed }}</td><td class="n font-mono">{{ m.balance_after|qty }}</td></tr>{% endfor %}</tbody></table></div>
+{% include "ui/pages.html" %}
+{% else %}<div class="empty">{% icon "arrow-left-right" %}<h2>No movement matches</h2><p>Choose a longer period or remove a filter.</p><a class="btn mt-2" href="{% url 'movement_list' %}">Show all movements</a></div>{% endif %}

@@ -1,0 +1,130 @@
+"""Product classes, forecast quality and unusual movements."""
+
+from typing import Any
+
+from django.contrib import messages
+from django.db.models import Count, Sum
+from django.http import HttpResponse
+from django.shortcuts import redirect, render
+
+from inventory import tasks
+from inventory.models import DemandForecast, ForecastRun, MovementFlag, Product, ProductClass
+from inventory.services import analysis
+from inventory.services.permissions import Action
+from inventory.web.common import AppRequest, page, paginate
+
+ADVICE = {
+    "AX": "Valuable and regular. Order often, in small quantities.",
+    "AY": "Valuable, demand moves. Check the forecast before each order.",
+    "AZ": "Valuable and irregular. Decide these orders one by one.",
+    "BX": "Regular, medium value. Follow the suggested orders.",
+    "BY": "Medium value, demand moves. Follow the suggestions, review monthly.",
+    "BZ": "Medium value, irregular. Keep a moderate safety stock.",
+    "CX": "Low value, regular. Order rarely, in large quantities.",
+    "CY": "Low value. A larger stock costs little.",
+    "CZ": "Low value and irregular. Ask whether to keep these products.",
+}
+
+
+@page()
+def classes(request: AppRequest) -> HttpResponse:
+    """ABC/XYZ matrix with the products of one cell."""
+    chosen = request.GET.get("class", "AX").upper()
+    if chosen not in ADVICE:
+        chosen = "AX"
+    totals = {
+        row["abc"] + row["xyz"]: row
+        for row in ProductClass.objects.values("abc", "xyz")
+        .order_by()
+        .annotate(count=Count("pk"), value=Sum("yearly_value"))
+    }
+    everything = float(sum(row["value"] for row in totals.values())) or 1.0
+    largest = max((float(row["value"]) for row in totals.values()), default=1.0) or 1.0
+    matrix: list[dict[str, Any]] = []
+    for abc in "ABC":
+        cells = []
+        for xyz in "XYZ":
+            row = totals.get(abc + xyz)
+            value = float(row["value"]) if row else 0.0
+            cells.append(
+                {
+                    "name": abc + xyz,
+                    "count": row["count"] if row else 0,
+                    "share": value / everything,
+                    "weight": round(100 * value / largest),
+                    "advice": ADVICE[abc + xyz],
+                }
+            )
+        matrix.append({"abc": abc, "cells": cells})
+    products = (
+        Product.objects.filter(classification__abc=chosen[0], classification__xyz=chosen[1])
+        .select_related("classification", "category")
+        .annotate(stock_total=Sum("levels__quantity"))
+        .order_by("-classification__yearly_value")
+    )
+    context = {
+        "matrix": matrix,
+        "chosen": chosen,
+        "advice": ADVICE[chosen],
+        "products": products,
+        "run": ForecastRun.objects.first(),
+        "tab": "classes",
+    }
+    return render(request, "insights/classes.html", context)
+
+
+@page()
+def forecasts(request: AppRequest) -> HttpResponse:
+    """How wrong the forecasts were on the last weeks, product by product."""
+    run = analysis.latest_run()
+    items = (
+        DemandForecast.objects.filter(run=run)
+        .select_related("product", "warehouse")
+        .order_by("product__name", "warehouse__name")
+    )
+    rows = [
+        {
+            "item": item,
+            "weekly": sum(item.mean[:28]) / 4,
+            "gain": 1 - item.mae / item.naive_mae if item.naive_mae else None,
+        }
+        for item in items
+    ]
+    rows.sort(key=lambda row: (row["gain"] is None, row["gain"] or 0.0))
+    compared = [row["gain"] for row in rows if row["gain"] is not None]
+    context = {
+        "results": paginate(request, rows, 50),
+        "run": run,
+        "better": sum(gain > 0 for gain in compared),
+        "compared": len(compared),
+        "tab": "forecasts",
+    }
+    return render(request, "insights/forecasts.html", context)
+
+
+@page()
+def unusual(request: AppRequest) -> HttpResponse:
+    """Movements far above the typical quantity."""
+    flags = MovementFlag.objects.select_related(
+        "movement__product", "movement__warehouse", "movement__recorded_by"
+    ).order_by("-movement__occurred_at")
+    context = {
+        "results": paginate(request, flags),
+        "days": analysis.FLAG_DAYS,
+        "tab": "unusual",
+        "run": ForecastRun.objects.first(),
+    }
+    return render(request, "insights/unusual.html", context)
+
+
+@page(Action.MANAGE_ORDERS)
+def refresh(request: AppRequest) -> HttpResponse:
+    """Ask the worker for a new analysis."""
+    if request.method == "POST":
+        running = ForecastRun.objects.filter(status=ForecastRun.Status.RUNNING).exists()
+        if running:
+            messages.info(request, "An analysis is already running.")
+        else:
+            tasks.refresh_analysis()
+            messages.success(request, "The worker computes new forecasts. It takes about a minute.")
+    return redirect("insights_forecasts")

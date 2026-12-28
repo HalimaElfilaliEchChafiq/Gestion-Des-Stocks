@@ -9,6 +9,7 @@ from django.http import HttpRequest, HttpResponse
 from structlog.contextvars import bind_contextvars, clear_contextvars
 
 from inventory.metrics import REQUEST_SECONDS
+from inventory.services.permissions import Access
 
 logger = logging.getLogger("stockpilot.request")
 GetResponse = Callable[[HttpRequest], HttpResponse]
@@ -62,6 +63,18 @@ class RequestContextMiddleware:
             )
         response["X-Request-ID"] = request_id
         return response
+
+
+class AccessMiddleware:
+    """Attach the rights of the person. Nothing is read until a page asks for them."""
+
+    def __init__(self, get_response: GetResponse) -> None:
+        self.get_response = get_response
+
+    def __call__(self, request: HttpRequest) -> HttpResponse:
+        """Handle one request."""
+        request.access = Access(request.user)  # type: ignore[attr-defined]
+        return self.get_response(request)
 
 
 class ContentSecurityPolicyMiddleware:

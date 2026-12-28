@@ -1,0 +1,14 @@
+{% extends "app.html" %}
+{% block title %}Movements, StockPilot{% endblock %}
+{% block content %}
+<header class="flex flex-wrap items-center justify-between gap-4"><div><h1>Movements</h1><p class="mt-1 text-ink-2">Every change of stock, forever: what, how many, who and when.</p></div>
+  <div class="relative" x-data="dropdown" x-on:click.outside="close" x-on:keydown.escape="close"><button type="button" class="btn" x-on:click="toggle" x-bind:aria-expanded="expanded">{% icon "download" %}Export{% icon "chevron-down" %}</button><div class="menu" x-show="open" x-cloak><a href="{% url 'movement_export' %}{% qs format='xlsx' %}">{% icon "file-spreadsheet" %}Excel workbook</a><a href="{% url 'movement_export' %}{% qs format='csv' %}">{% icon "file-text" %}CSV file</a></div></div></header>
+<form class="mt-5 flex flex-wrap items-center gap-2" role="search" action="{% url 'movement_list' %}" hx-get="{% url 'movement_list' %}" hx-target="#table" hx-push-url="true" hx-trigger="input changed delay:250ms from:[data-search], change from:select, change from:[type=date], submit" hx-indicator="#table">
+  <div class="relative w-full sm:w-72"><span class="absolute top-2.5 left-3 text-ink-3">{% icon "search" %}</span><input class="input pl-9" type="search" name="q" data-search value="{{ request.GET.q }}" placeholder="Product, SKU or reference" aria-label="Product, SKU or reference"></div>
+  <select class="input w-auto" name="kind" aria-label="Kind"><option value="">All kinds</option>{% for value, label in kinds %}<option value="{{ value }}" {% if request.GET.kind == value %}selected{% endif %}>{{ label }}</option>{% endfor %}</select>
+  <select class="input w-auto" name="warehouse" aria-label="Warehouse"><option value="">All warehouses</option>{% for w in warehouses %}<option value="{{ w.code }}" {% if request.GET.warehouse == w.code %}selected{% endif %}>{{ w.name }}</option>{% endfor %}</select>
+  <select class="input w-auto" name="person" aria-label="Person"><option value="">Everyone</option>{% for p in people %}<option value="{{ p.pk }}" {% if request.GET.person == p.pk|slugify %}selected{% endif %}>{{ p|person }}</option>{% endfor %}</select>
+  <label class="flex items-center gap-2 text-ink-2">From<input class="input w-auto" type="date" name="from" value="{{ request.GET.from }}"></label><label class="flex items-center gap-2 text-ink-2">to<input class="input w-auto" type="date" name="to" value="{{ request.GET.to }}"></label>
+</form>
+<div id="table" class="fade mt-4">{% include "stock/_movements.html" %}</div>
+{% endblock %}

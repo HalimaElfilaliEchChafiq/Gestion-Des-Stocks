@@ -1,0 +1,28 @@
+{% extends "app.html" %}
+{% block title %}Replenishment, StockPilot{% endblock %}
+{% block content %}
+<header class="flex flex-wrap items-end justify-between gap-4"><div><h1>Replenishment</h1><p class="mt-1 text-ink-2">{% if count %}{{ count }} lines from {{ groups|length }} deliveries, {{ total|money_round }}{% if run %}. Forecasts from {{ run.started_at|ago }}{% endif %}{% else %}What to order, from whom and how much{% endif %}</p></div>
+  <form class="flex flex-wrap items-center gap-2" hx-boost="true" hx-trigger="change">
+    <select class="input w-auto" name="warehouse" aria-label="Warehouse"><option value="">All warehouses</option>{% for w in warehouses %}<option value="{{ w.code }}" {% if w == warehouse %}selected{% endif %}>{{ w.name }}</option>{% endfor %}</select>
+    <select class="input w-auto" name="service" aria-label="Service level"><option value="">Service balanced by cost</option>{% for level in levels %}<option value="{{ level }}" {% if service == level|slugify %}selected{% endif %}>{{ level }} % for every product</option>{% endfor %}</select>
+    <select class="input w-auto" name="show" aria-label="Period"><option value="">Due today</option><option value="soon" {% if everything %}selected{% endif %}>Due within {{ policy.soon_days }} days</option></select>
+  </form></header>
+{% if groups %}
+<form method="post" class="mt-6 pb-20" x-data="board" x-on:input="sum">{% csrf_token %}
+  {% for group in groups %}
+  <section class="mb-9" data-group aria-label="{{ group.supplier.name }}, {{ group.warehouse.name }}">
+    <div class="flex flex-wrap items-baseline gap-x-4 gap-y-1"><h2>{{ group.supplier.name }}</h2><p class="text-ink-2">to {{ group.warehouse.name }}, {{ group.supplier.lead_time_days }} days</p>{% if group.empty %}<span class="pill pill-danger">{{ group.empty }} empty</span>{% endif %}<p class="ml-auto font-medium">{{ group.total|money_round }}</p></div>
+    <div class="scroll-x mt-1"><table class="table min-w-[60rem] table-fixed"><thead><tr>
+      {% if access.manages_orders %}<th class="w-9"><input class="check" type="checkbox" aria-label="All products of {{ group.supplier.name }} for {{ group.warehouse.name }}" x-on:change="all"></th>{% endif %}
+      <th>Product</th><th class="w-30">State</th><th class="n w-20">On hand</th><th class="n w-20">On order</th><th class="n w-28">Reorder point</th><th class="w-28">Runs out</th><th class="n w-28">Order</th><th class="n w-24">Cost, {{ currency }}</th></tr></thead>
+      <tbody>{% for row in group.rows %}<tr data-line data-cost="{{ row.product.unit_cost|stringformat:'s' }}">
+        {% if access.manages_orders %}<td><input class="check" type="checkbox" name="pick" value="{{ row.product.pk }}:{{ row.warehouse.pk }}" aria-label="Order {{ row.product.name }}"></td>{% endif %}
+        <td><a class="flex items-center gap-3" href="{{ row.product.get_absolute_url }}?warehouse={{ row.warehouse.code }}">{% picture row.product 36 %}<span class="min-w-0"><span class="block font-medium hover:underline">{{ row.product.name }}</span><span class="code text-ink-3">{{ row.product.sku }}</span></span></a></td>
+        <td>{% pill row.advice.urgency %}</td><td class="n">{{ row.on_hand|qty }}</td><td class="n text-ink-2">{{ row.on_order|qty }}</td><td class="n text-ink-2">{{ row.advice.reorder_point|qty }}</td><td class="whitespace-nowrap">{% if row.on_hand == 0 %}<span class="text-danger">now</span>{% else %}{{ row.advice.stockout_on|short_day }}{% endif %}</td>
+        <td class="n">{% if access.manages_orders %}<input class="input ml-auto h-8 w-24 text-right" type="number" min="1" step="{{ row.product.pack_size }}" name="qty-{{ row.product.pk }}-{{ row.warehouse.pk }}" value="{% if row.advice.suggested_quantity %}{{ row.advice.suggested_quantity }}{% else %}{{ row.advice.order_quantity }}{% endif %}" aria-label="Quantity of {{ row.product.name }}">{% else %}{{ row.advice.suggested_quantity|qty }}{% endif %}</td>
+        <td class="n" data-amount>{{ row.value|floatformat:"0g" }}</td></tr>{% endfor %}</tbody></table></div>
+  </section>{% endfor %}
+  {% if access.manages_orders %}<div class="no-print fixed bottom-6 left-1/2 z-20 flex -translate-x-1/2 items-center gap-5 rounded-lg bg-side py-2.5 pr-2.5 pl-5 text-side-ink shadow-over lg:left-[calc(50%+116px)]"><p class="whitespace-nowrap" aria-live="polite"><span x-text="label">Tick the products to order</span><span class="ml-3 font-semibold" x-show="some"><span x-text="total">0</span> {{ currency }}</span></p><button class="btn btn-primary border-amber bg-amber text-side hover:bg-ochre-soft disabled:opacity-45" x-bind:disabled="nothing">Create purchase order</button></div>{% endif %}
+</form>
+{% else %}<div class="empty mt-8">{% icon "circle-check" %}<h2>Nothing to order today</h2><p>{% if run %}Every product has enough stock until its next delivery.{% else %}The advice appears after the first forecast.{% endif %}</p>{% if run and not everything %}<a class="btn mt-2" href="{% qs show='soon' %}">Show what comes next</a>{% endif %}</div>{% endif %}
+{% endblock %}

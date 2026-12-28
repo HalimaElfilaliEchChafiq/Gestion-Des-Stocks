@@ -1,0 +1,5 @@
+{% extends "app.html" %}
+{% block title %}People, StockPilot{% endblock %}
+{% block content %}<header class="flex items-center justify-between gap-4"><h1>People</h1><button type="button" class="btn btn-primary" hx-get="{% url 'people_new' %}" hx-target="#sheet-body">{% icon "user-plus" %}New person</button></header>
+<div class="mt-5" hx-get="{% url 'people' %}" hx-trigger="setup-changed from:body">{% include "setup/_people.html" %}</div>
+<section class="mt-11 max-w-3xl"><h2>Roles</h2><dl class="mt-2">{% for role, text in roles %}<div class="grid grid-cols-[8rem_1fr] border-b border-line py-2.5"><dt class="font-medium">{{ role }}</dt><dd class="text-ink-2">{{ text }}</dd></div>{% endfor %}</dl></section>{% endblock %}

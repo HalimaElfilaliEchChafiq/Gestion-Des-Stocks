@@ -1,0 +1,13 @@
+<div class="flex min-h-0 flex-1 flex-col" x-data="assistant">
+  <div class="min-h-0 flex-1 overflow-y-auto px-5 py-5">
+    <div x-ref="examples"><p class="text-ink-2">Ask about stock, shortages, orders, sales or movements. The answers come from the data of {{ company }}, and I can only read it.</p>
+      <ul class="mt-5 space-y-2">{% for text in examples %}<li><button type="button" class="w-full rounded-md border border-line-strong px-3.5 py-2.5 text-left font-medium transition-colors duration-150 hover:bg-canvas" data-question="{{ text }}" x-on:click="ask">{{ text }}</button></li>{% endfor %}</ul></div>
+    <div id="answers" class="space-y-8" aria-live="polite" x-on:htmx:after-settle="done"></div>
+    <div id="assistant-wait" class="only-loading mt-8"><p class="ml-10 rounded-lg bg-accent-soft px-4 py-2.5 font-medium text-accent-strong" x-ref="pending"></p><p class="mt-4 text-ink-3">Reading the data</p><div class="skeleton mt-2 h-4 w-3/4"></div><div class="skeleton mt-2 h-24"></div></div>
+    <div x-ref="end"></div>
+  </div>
+  <form class="shrink-0 border-t border-line p-4" hx-post="{% url 'assistant' %}" hx-target="#answers" hx-swap="beforeend" hx-indicator="#assistant-wait" hx-disabled-elt="find button" x-on:submit="send">
+    <div class="flex items-end gap-2"><textarea id="assistant-question" class="input max-h-40 min-h-11" name="question" rows="1" maxlength="500" x-ref="question" x-on:keydown="enter" placeholder="What will run out next week?" aria-label="Your question"></textarea><button class="btn btn-primary h-11 w-11 px-0" aria-label="Ask">{% icon "arrow-up" %}</button></div>
+    <p class="mt-2 text-sm text-ink-3">{% if model %}Answered by {{ model }} on this computer.{% else %}Built-in question matcher. A local language model can be switched on in the settings.{% endif %}</p>
+  </form>
+</div>

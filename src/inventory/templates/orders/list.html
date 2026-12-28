@@ -1,0 +1,8 @@
+{% extends "app.html" %}
+{% block title %}Purchase orders, StockPilot{% endblock %}
+{% block content %}
+<header class="flex flex-wrap items-center justify-between gap-4"><h1>Purchase orders</h1><a class="btn btn-primary" href="{% url 'replenishment' %}">{% icon "clipboard-list" %}From the replenishment list</a></header>
+<nav class="tabs mt-5" aria-label="Status">{% for name, label, number in tabs %}<a class="tab" href="?status={{ name }}" {% if status == name %}aria-current="page"{% endif %}>{{ label }}<span class="text-sm text-ink-3">{{ number|qty }}</span></a>{% endfor %}</nav>
+<form class="mt-4" role="search" hx-get="{% url 'order_list' %}" hx-target="#table" hx-push-url="true" hx-trigger="input changed delay:250ms from:[data-search], submit" hx-indicator="#table"><input type="hidden" name="status" value="{{ status }}"><input class="input w-72" type="search" name="q" data-search value="{{ request.GET.q }}" placeholder="Number or supplier" aria-label="Number or supplier"></form>
+<div id="table" class="fade mt-3">{% include "orders/_table.html" %}</div>
+{% endblock %}

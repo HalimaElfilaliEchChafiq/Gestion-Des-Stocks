@@ -1,0 +1,27 @@
+<div>
+  <section class="mt-11" aria-labelledby="flow-title">
+    <h2 id="flow-title">Pieces per day, last 60 days</h2>
+    {{ chart|json_script:"activity-data" }}
+    <div class="mt-3 h-[260px]" data-chart="activity" data-source="activity-data" role="img" aria-label="Bars: pieces sold and used per day. Line: pieces received per day."></div>
+  </section>
+  <div class="mt-11 grid grid-cols-1 gap-x-12 gap-y-10 xl:grid-cols-2">
+    <section aria-labelledby="last-title">
+      <div class="flex items-baseline justify-between"><h2 id="last-title">Last movements</h2><a class="link" href="{% url 'movement_list' %}">Ledger</a></div>
+      <ul class="mt-2">{% for m in movements %}
+        <li class="flex items-center gap-3 border-b border-line py-2.5"><span class="grid size-8 place-items-center rounded-md bg-canvas text-ink-2">{% movement_icon m.kind %}</span>
+          <span class="min-w-0 flex-1"><a class="block truncate font-medium hover:underline" href="{{ m.product.get_absolute_url }}">{{ m.product.name }}</a><span class="block truncate text-sm text-ink-3">{{ m.get_kind_display }}, {{ m.warehouse.name }}, {{ m.recorded_by|person }}</span></span>
+          <span class="text-right"><span class="block font-mono font-medium">{{ m.quantity|signed }}</span><span class="block text-sm text-ink-3">{{ m.occurred_at|ago }}</span></span></li>
+        {% empty %}<li class="empty">{% icon "arrow-left-right" %}<p>Nothing has moved yet.</p></li>{% endfor %}</ul>
+      {% if flags %}<p class="mt-3 text-ink-2">{{ flags }} recent quantities look unusual. <a class="link" href="{% url 'insights_unusual' %}">Check them</a></p>{% endif %}
+    </section>
+    <section aria-labelledby="coming-title">
+      <div class="flex items-baseline justify-between"><h2 id="coming-title">Deliveries on the way</h2><a class="link" href="{% url 'order_list' %}">Purchase orders</a></div>
+      <ul class="mt-2">{% for order, late in orders %}
+        <li class="flex items-center gap-4 border-b border-line py-2.5"><span class="min-w-0 flex-1"><a class="block truncate font-medium hover:underline" href="{{ order.get_absolute_url }}">{{ order.supplier.name }}</a><span class="block text-sm text-ink-3"><span class="code">{{ order.number }}</span>, {{ order.warehouse.name }}</span></span>
+          <span class="w-28"><span class="bar block"><span style="width: {% widthratio order.arrived order.ordered 100 %}%"></span></span><span class="mt-1 block text-right text-sm text-ink-3">{{ order.arrived|qty }} of {{ order.ordered|qty }}</span></span>
+          <span class="w-28 text-right whitespace-nowrap {% if late %}font-medium text-danger{% endif %}">{{ order.expected_on|due }}</span></li>
+        {% empty %}<li class="empty">{% icon "truck" %}<p>No delivery is expected.</p></li>{% endfor %}</ul>
+      {% if run %}<p class="mt-3 text-sm text-ink-3">Forecasts computed {{ run.started_at|ago }} from the movements until {{ run.history_until|day }}.</p>{% endif %}
+    </section>
+  </div>
+</div>

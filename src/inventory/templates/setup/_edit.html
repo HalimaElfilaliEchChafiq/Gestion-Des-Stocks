@@ -1,0 +1,5 @@
+<form hx-post="{% if instance %}{% url 'setup_edit' kind instance.pk %}{% else %}{% url 'setup_new' kind %}{% endif %}" hx-target="#sheet-body">
+  <div class="flex items-center justify-between border-b border-line px-6 py-4"><h2>{% if instance %}Edit {{ kind }}{% else %}New {{ kind }}{% endif %}</h2><button type="button" class="btn btn-quiet btn-icon -mr-2" data-close aria-label="Close">{% icon "x" "pointer-events-none" %}</button></div>
+  <div class="space-y-5 px-6 py-5">{% for error in form.non_field_errors %}<div class="note note-error" role="alert">{% icon "circle-alert" %}<p>{{ error }}</p></div>{% endfor %}{% for item in form %}{% field item %}{% endfor %}</div>
+  <div class="flex justify-end gap-2 border-t border-line px-6 py-4"><button type="button" class="btn btn-quiet" data-close>Cancel</button><button class="btn btn-primary">Save</button></div>
+</form>

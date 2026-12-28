@@ -1,0 +1,16 @@
+<form hx-post="{% url 'movement_new' product.pk %}" hx-target="#sheet-body" hx-disabled-elt="find button[type=submit]" x-data="movement" x-on:change="read">
+  <div class="flex items-start gap-4 border-b border-line px-6 py-4">{% picture product 48 %}<div class="min-w-0 flex-1"><h2 class="truncate">{{ product.name }}</h2><p class="text-ink-2"><span class="code">{{ product.sku }}</span></p></div><button type="button" class="btn btn-quiet btn-icon -mr-2" data-close aria-label="Close">{% icon "x" "pointer-events-none" %}</button></div>
+  <div class="space-y-5 px-6 py-5">
+    {% for error in form.non_field_errors %}<div class="note note-error" role="alert">{% icon "circle-alert" %}<p class="font-medium">{{ error }}</p></div>{% endfor %}
+    <fieldset><legend class="mb-1.5 font-medium">Movement</legend><div class="flex flex-wrap gap-2">{% for value, label in form.fields.kind.choices %}<label class="choice"><input class="sr-only" type="radio" name="kind" value="{{ value }}" {% if form.kind.value == value %}checked{% endif %}>{{ label }}</label>{% endfor %}</div></fieldset>
+    <div class="grid gap-5 sm:grid-cols-2">
+      <div><label class="mb-1.5 block font-medium" for="id_warehouse"><span x-show="!isTransfer">Warehouse</span><span x-show="isTransfer" x-cloak>From</span></label><select class="input" name="warehouse" id="id_warehouse">{% for w in form.fields.warehouse.queryset %}<option value="{{ w.pk }}" {% if form.warehouse.value == w or form.warehouse.value == w.pk|slugify %}selected{% endif %}>{{ w.name }}, {{ levels|lookup:w.pk|default:0|qty }} on the shelf</option>{% endfor %}</select></div>
+      <div x-show="isTransfer" x-cloak><label class="mb-1.5 block font-medium" for="id_target">To</label><select class="input" name="target" id="id_target">{% for w in form.fields.target.queryset reversed %}<option value="{{ w.pk }}">{{ w.name }}, {{ levels|lookup:w.pk|default:0|qty }} on the shelf</option>{% endfor %}</select></div>
+      <div><label class="mb-1.5 block font-medium" for="id_quantity" x-text="quantityLabel">Quantity</label><input class="input" type="number" name="quantity" id="id_quantity" min="0" step="1" inputmode="numeric" required autofocus value="{{ form.quantity.value|default_if_none:'' }}" {% if form.quantity.errors %}aria-invalid="true"{% endif %}>{% for error in form.quantity.errors %}<p class="mt-1.5 text-sm font-medium text-danger">{{ error }}</p>{% endfor %}</div>
+      <div x-show="!isCount">{% field form.reference %}</div>
+    </div>
+    <div><label class="mb-1.5 flex items-baseline justify-between font-medium" for="id_reason">Reason<span class="text-sm font-normal text-ink-3" x-show="!isCount">optional</span></label><input class="input" name="reason" id="id_reason" maxlength="200" value="{{ form.reason.value|default_if_none:'' }}"></div>
+    {{ form.request_key }}
+  </div>
+  <div class="flex items-center justify-between gap-3 border-t border-line px-6 py-4"><p class="text-sm text-ink-3">Recorded with your name, forever.</p><button type="submit" class="btn btn-primary">Record movement</button></div>
+</form>

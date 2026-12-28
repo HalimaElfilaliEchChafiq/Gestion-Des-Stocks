@@ -1,0 +1,5 @@
+{% extends "app.html" %}
+{% block title %}Audit log, StockPilot{% endblock %}
+{% block content %}<h1>Audit log</h1><p class="mt-1 text-ink-2">Changes of products, orders, people and settings. Stock changes are in the <a class="link" href="{% url 'movement_list' %}">ledger</a>.</p>
+<form class="mt-5 flex flex-wrap gap-2" role="search" hx-get="{% url 'audit' %}" hx-target="#table" hx-push-url="true" hx-trigger="input changed delay:250ms from:[data-search], change from:select, submit" hx-indicator="#table"><input class="input w-72" type="search" name="q" data-search value="{{ request.GET.q }}" placeholder="Name of the item" aria-label="Name of the item"><select class="input w-auto" name="type" aria-label="Kind of item"><option value="">Everything</option>{% for name in types %}<option {% if request.GET.type == name %}selected{% endif %}>{{ name }}</option>{% endfor %}</select></form>
+<div id="table" class="fade mt-3">{% include "setup/_audit.html" %}</div>{% endblock %}

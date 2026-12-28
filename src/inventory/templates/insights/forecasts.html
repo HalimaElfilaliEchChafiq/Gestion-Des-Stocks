@@ -1,0 +1,8 @@
+{% extends "app.html" %}
+{% block title %}Forecast quality, StockPilot{% endblock %}
+{% block content %}{% include "insights/_head.html" %}
+{% if results.paginator.count %}
+<div class="mt-7 max-w-3xl"><p class="text-xl leading-snug font-semibold text-balance">On {{ better }} of {{ compared }} product and warehouse pairs the forecast was closer than repeating last week.</p><p class="mt-2 text-ink-2">Every night the last weeks are predicted again as if they were still unknown, then compared with what was sold. The error feeds the safety stock. Weakest forecasts come first. Method: {{ run.model }}.</p></div>
+<div class="scroll-x mt-6"><table class="table"><thead><tr><th>Product</th><th>Warehouse</th><th class="n">Expected per week</th><th class="n">Error of a week</th><th class="n">Error of last week's value</th><th class="n">Difference</th></tr></thead><tbody>
+{% for row in results %}<tr><td><a class="font-medium hover:underline" href="{{ row.item.product.get_absolute_url }}?warehouse={{ row.item.warehouse.code }}">{{ row.item.product.name }}</a> <span class="code text-ink-3">{{ row.item.product.sku }}</span></td><td>{{ row.item.warehouse.name }}</td><td class="n">{{ row.weekly|one_decimal }}</td><td class="n">{{ row.item.mae|one_decimal }}</td><td class="n text-ink-2">{{ row.item.naive_mae|one_decimal }}</td><td class="n font-medium {% if row.gain is not None and row.gain < 0 %}text-danger{% endif %}">{{ row.gain|gain }}</td></tr>{% endfor %}</tbody></table></div>{% include "ui/pages.html" %}
+{% else %}<div class="empty">{% icon "chart-line" %}<h2>No forecast yet</h2><p>The worker computes them every night at 02:15.</p></div>{% endif %}{% endblock %}
