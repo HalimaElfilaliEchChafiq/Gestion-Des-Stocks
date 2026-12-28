@@ -32,3 +32,22 @@ def test_production_refuses_to_start_without_a_secret_key() -> None:
     result = check(**environment, SECRET_KEY="")
     assert result.returncode != 0
     assert "SECRET_KEY" in result.stderr
+
+
+@pytest.mark.slow
+def test_the_health_check_works_with_another_host_name() -> None:
+    code = "from django.conf import settings; print(settings.ALLOWED_HOSTS)"
+    result = subprocess.run(  # noqa: S603 - fixed command
+        [sys.executable, "manage.py", "shell", "--no-imports", "-c", code],
+        env=os.environ
+        | {
+            "DJANGO_SETTINGS_MODULE": "stockpilot.settings.prod",
+            "SECRET_KEY": string.ascii_letters,
+            "DATABASE_URL": "sqlite://:memory:",
+            "ALLOWED_HOSTS": "stock.example",
+        },
+        capture_output=True,
+        text=True,
+        check=False,
+    )
+    assert "['stock.example', '127.0.0.1']" in result.stdout, result.stderr
