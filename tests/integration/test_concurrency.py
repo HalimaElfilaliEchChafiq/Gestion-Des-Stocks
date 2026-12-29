@@ -101,3 +101,22 @@ def test_the_same_transfer_and_count_sent_twice_at_once(product, fes, casa, mana
     assert StockLevel.objects.get(warehouse=fes).quantity == 40
     assert StockLevel.objects.get(warehouse=casa).quantity == 5
     assert StockMovement.objects.count() == 4
+
+
+def test_deliveries_with_the_same_products_in_another_order_do_not_deadlock(
+    make_product, supplier, fes, manager
+):
+    first, second = make_product(), make_product()
+    orders = []
+    for index in range(40):
+        pair = (first, second) if index % 2 else (second, first)
+        order = purchasing.create_order(supplier, fes, dict.fromkeys(pair, 5), manager)
+        orders.append(purchasing.send_order(order, manager))
+
+    def deliver(order):
+        lines = order.lines.order_by("pk").values_list("pk", flat=True)
+        return purchasing.receive_lines(order, dict.fromkeys(lines, 5), manager)
+
+    in_parallel(deliver, orders)
+    assert set(StockLevel.objects.values_list("quantity", flat=True)) == {200}
+    assert stock.verify_ledger() == []

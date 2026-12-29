@@ -118,10 +118,11 @@ def _receive_lines(
     if unknown := quantities.keys() - lines.keys():
         raise ValidationError(f"Unknown order lines: {sorted(unknown)}.")
     movements = []
-    for pk, quantity in quantities.items():
+    # One order for everybody who locks several products: nobody waits for the other in a circle.
+    for pk in sorted(quantities, key=lambda pk: lines[pk].product_id):
+        quantity, line = quantities[pk], lines[pk]
         if quantity == 0:
             continue
-        line = lines[pk]
         if not 0 < quantity <= line.quantity_open:
             raise ValidationError(f"{line.product}: at most {line.quantity_open} pieces are open.")
         details = stock.Details(user, reference=order.number)
