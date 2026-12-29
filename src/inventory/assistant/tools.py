@@ -203,6 +203,11 @@ def _where(warehouse: Warehouse | None) -> str:
     return f"in {warehouse.name}" if warehouse else "in all warehouses"
 
 
+def _products(number: int, one: str, many: str) -> str:
+    """A count of products with the verb that belongs to it."""
+    return f"1 product {one}" if number == 1 else f"{number} products {many}"
+
+
 def _pieces(number: int) -> str:
     return f"{number:,} piece" + ("" if number == 1 else "s")
 
@@ -239,7 +244,7 @@ def find_products(args: FindProducts) -> Result:
     ]
     return Result(
         f"Products matching {args.words!r}",
-        f"{total} products match {args.words!r}.",
+        f"{_products(total, 'matches', 'match')} {args.words!r}.",
         ("sku", "product", "stock", "unit cost", "sale price", "supplier"),
         rows,
         total,
@@ -327,11 +332,11 @@ def products_running_out(args: RunningOut) -> Result:
         for row in found[:MAX_ROWS]
     ]
     empty = sum(row.on_hand == 0 for row in found)
-    text = f"{len(found)} products run out within {args.days} days {_where(warehouse)}"
+    text = f"{_products(len(found), 'runs', 'run')} out within {args.days} days {_where(warehouse)}"
     waiting = sum(row.on_order > 0 for row in found)
     return Result(
         f"Running out within {args.days} days",
-        f"{text}{f'; {empty} of them are already empty' if empty else ''}."
+        f"{text}{f'; {empty} of them already empty' if empty else ''}."
         f"{f' For {waiting} of them an order is on its way.' if waiting else ''}",
         ("sku", "product", "warehouse", "on hand", "runs out on", "on order", "order now"),
         rows,
@@ -375,7 +380,7 @@ def reorder_suggestions(args: Suggestions) -> Result:
     origin = f" from {supplier.name}" if supplier else ""
     return Result(
         "Order today",
-        f"{len(found)} products to order today{origin} {_where(warehouse)}, for {_money(cost)}.",
+        f"{_products(len(found), 'to order', 'to order')} today{origin} {_where(warehouse)}, for {_money(cost)}.",
         ("sku", "product", "supplier", "warehouse", "on hand", "order", "cost"),
         rows,
         len(found),
@@ -415,7 +420,7 @@ def excess_stock(args: OnlyWarehouse) -> Result:
     value = sum((row.on_hand * row.product.unit_cost for row in found), Decimal(0))
     return Result(
         "Too much stock",
-        f"{len(found)} products have too much stock {_where(warehouse)}, worth {_money(value)}.",
+        f"{_products(len(found), 'has', 'have')} too much stock {_where(warehouse)}, worth {_money(value)}.",
         ("sku", "product", "warehouse", "on hand", "days of cover", "value"),
         rows,
         len(found),

@@ -10,7 +10,7 @@ from django.contrib.auth.models import User
 from django.test import Client
 
 from evaluation.assistant import Case, evaluate
-from inventory.assistant import engine, matcher, providers
+from inventory.assistant import engine, matcher, providers, tools
 from inventory.assistant.providers import Call, Message, ProviderError, Reply
 from inventory.assistant.tools import TOOLS, ToolError
 from inventory.models import AssistantTurn, Product, StockMovement, Warehouse
@@ -321,3 +321,8 @@ def test_the_model_comes_from_the_settings(settings: Any) -> None:
     settings.ASSISTANT_PROVIDER = "magic"
     with pytest.raises(ProviderError):
         providers.configured()
+
+
+def test_a_count_and_its_verb_agree() -> None:
+    assert tools._products(1, "runs", "run") == "1 product runs"
+    assert tools._products(25, "runs", "run") == "25 products run"
