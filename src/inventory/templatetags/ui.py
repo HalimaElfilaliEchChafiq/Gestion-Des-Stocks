@@ -333,6 +333,10 @@ def sortable(context: RequestContext, label: str, name: str) -> dict[str, Any]:
     }
 
 
+# Fields that hold a code: no spelling check and no filled-in suggestion.
+CODES = {"sku", "barcode", "code", "reference", "username"}
+
+
 @register.inclusion_tag("ui/field.html")
 def field(bound: BoundField, hint: str = "") -> dict[str, Any]:
     """Label, control, help and errors of one form field."""
@@ -341,6 +345,10 @@ def field(bound: BoundField, hint: str = "") -> dict[str, Any]:
     if isinstance(widget, forms.CheckboxSelectMultiple):
         kind = "checks"
     attributes: dict[str, Any] = {"class": "" if kind != "plain" else "input"}
+    if bound.name in CODES:
+        attributes["spellcheck"] = "false"
+        if "autocomplete" not in widget.attrs:
+            attributes["autocomplete"] = "off"
     if bound.errors:
         attributes["aria-invalid"] = "true"
     described = [f"{bound.id_for_label}-help"] if bound.help_text else []
