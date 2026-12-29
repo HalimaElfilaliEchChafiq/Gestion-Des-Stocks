@@ -14,6 +14,7 @@ from inventory.services import analysis
 from inventory.services.permissions import Action
 from inventory.web.common import AppRequest, page, paginate
 
+MATERIAL_ERROR = 0.5  # pieces
 ADVICE = {
     "AX": "Valuable and regular. Order often, in small quantities.",
     "AY": "Valuable, variable demand. Check the forecast before each order.",
@@ -110,10 +111,12 @@ def forecasts(request: AppRequest) -> HttpResponse:
             "item": item,
             "weekly": sum(item.mean[:28]) / 4,
             "gain": 1 - item.mae / item.naive_mae if item.naive_mae else None,
+            "is_worse": item.mae - item.naive_mae >= MATERIAL_ERROR,
         }
         for item in items
     ]
-    rows.sort(key=lambda row: (row["gain"] is None, row["gain"] or 0.0))
+    # Counted in pieces: twice an error of almost nothing is still almost nothing.
+    rows.sort(key=lambda row: row["item"].naive_mae - row["item"].mae)
     compared = [row["gain"] for row in rows if row["gain"] is not None]
     context = {
         "results": paginate(request, rows, 50),

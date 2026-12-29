@@ -14,7 +14,7 @@
     </form>
   </div>
   <div>{% if labels %}<ul class="grid grid-cols-[repeat(auto-fill,minmax(19rem,1fr))] gap-3 print:grid-cols-3 print:gap-0">
-    {% for label in labels %}<li class="flex h-44 flex-col justify-between rounded-sm border border-line-strong p-3 print:h-[37mm] print:border-line"><div><p class="line-clamp-2 leading-snug font-semibold">{{ label.product.name }}</p><p class="code text-ink-2">{{ label.product.sku }}</p></div><div class="flex items-end justify-between gap-3"><span class="min-w-0 flex-1 [&>svg]:h-24 [&>svg]:w-full">{{ label.barcode }}</span><span class="[&>svg]:size-24">{{ label.qr }}</span></div></li>{% endfor %}</ul>
+    {% for label in labels %}<li class="flex h-44 flex-col justify-between rounded-sm border border-line-strong p-3 print:h-[37mm] print:border-line"><div><p class="line-clamp-2 leading-snug font-semibold">{{ label.product.name }}</p><p class="code text-ink-2">{{ label.product.sku }}</p></div><div class="flex items-end justify-between gap-2"><span class="min-w-0 flex-1 [&>svg]:h-24 [&>svg]:w-full">{{ label.barcode }}</span><span class="[&>svg]:size-24">{{ label.qr }}</span></div></li>{% endfor %}</ul>
     {% else %}<div class="empty rounded-lg border border-dashed border-line-strong">{% icon "tag" %}<h2>Choose products</h2><p>Tick them in the list. The labels appear here.</p></div>{% endif %}</div>
 </div>
 {% endblock %}

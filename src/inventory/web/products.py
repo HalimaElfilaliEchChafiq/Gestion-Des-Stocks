@@ -1,6 +1,7 @@
 """Product list, product page, forms and labels."""
 
 import io
+import re
 from collections import Counter
 from collections.abc import Iterable, Sequence
 from datetime import timedelta
@@ -48,6 +49,7 @@ SORTS = {
     "value": ("classification__yearly_value", "pk"),
 }
 HISTORY_SHOWN = 70
+EXPLAINED = {planning.Urgency.OUT, planning.Urgency.ORDER_NOW, planning.Urgency.SOON}
 AUDITED = (
     "sku", "barcode", "name", "category", "supplier", "unit_cost", "sale_price",
     "lead_time_days", "min_order_qty", "pack_size", "is_active", "description", "photo",
@@ -142,6 +144,7 @@ def product_list(request: AppRequest) -> HttpResponse:
                 "advice": (weak := weakest.get(product.pk)) and weak.advice,
                 "site": weak and weak.warehouse,
                 "reason": weak.reason if weak else "",
+                "explained": weak is not None and weak.advice.urgency in EXPLAINED,
                 "on_order": on_order[product.pk],
             }
         )
@@ -346,6 +349,9 @@ def photo(request: AppRequest, pk: int) -> FileResponse:
     return response
 
 
+PIXELS_PER_MM = 96 / 25.4
+
+
 def barcode_svg(code: str) -> SafeString:
     """EAN-13 when the number is one, Code 128 otherwise."""
     is_ean = (
@@ -359,8 +365,14 @@ def barcode_svg(code: str) -> SafeString:
         output, {"module_height": 9, "font_size": 7, "text_distance": 3.4, "quiet_zone": 2}
     )
     text = output.getvalue().decode()
+    drawn = text[text.index("<svg") :]
+    # The library gives a size in millimetres and no view box, so the drawing would not scale.
+    size = re.search(r'width="([\d.]+)mm" height="([\d.]+)mm"', drawn)
+    if size:
+        width, height = (round(float(side) * PIXELS_PER_MM, 2) for side in size.groups())
+        drawn = drawn.replace("<svg", f'<svg viewBox="0 0 {width} {height}"', 1)
     # Produced by the library from a validated number, without any text of a person.
-    return mark_safe(text[text.index("<svg") :])  # noqa: S308
+    return mark_safe(drawn)  # noqa: S308
 
 
 def qr_svg(code: str) -> SafeString:
