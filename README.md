@@ -201,7 +201,7 @@ You need [uv](https://docs.astral.sh/uv/getting-started/installation/),
 If PowerShell refuses to run scripts, start them with
 `powershell -ExecutionPolicy Bypass -File scripts/setup.ps1`.
 
-This version uses SQLite and needs no other service. The setup takes about three minutes.
+This version uses SQLite and needs no other service. The setup takes three to five minutes.
 
 ## Reproduce the results
 
