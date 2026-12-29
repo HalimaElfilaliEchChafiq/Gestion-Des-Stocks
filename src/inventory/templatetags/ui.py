@@ -101,6 +101,14 @@ def qty(value: float | None) -> str:
 
 
 @register.filter
+def day_count(value: float | None) -> str:
+    """1 day, 12 days."""
+    if value is None:
+        return "–"
+    return "1 day" if round(value) == 1 else f"{value:,.0f} days"
+
+
+@register.filter
 def signed(value: int) -> str:
     """+20 or −3, with a real minus sign."""
     return f"+{value:,}" if value > 0 else f"\u2212{abs(value):,}"
@@ -266,6 +274,9 @@ def is_numeric_column(name: str) -> bool:
     return name not in TEXT_COLUMNS
 
 
+NEAR_DAYS = 180  # Closer than this, the year says nothing.
+
+
 @register.filter
 def cell(value: Any) -> str:
     """Value of the assistant table: numbers with separators, dates as words."""
@@ -276,9 +287,11 @@ def cell(value: Any) -> str:
     if isinstance(value, int):
         return f"{value:,}"
     try:
-        return day(date.fromisoformat(value))
+        shown = date.fromisoformat(value)
     except ValueError:
         return str(value)
+    is_near = abs((shown - timezone.localdate()).days) < NEAR_DAYS
+    return f"{shown.day} {shown:%b}" if is_near else day(shown)
 
 
 @register.filter

@@ -2,4 +2,4 @@
 {% block title %}Catalogue setup, StockPilot{% endblock %}
 {% block content %}<h1>Catalogue setup</h1>
 <nav class="tabs mt-5" aria-label="Lists"><a class="tab" href="?tab=suppliers" {% if tab == "suppliers" %}aria-current="page"{% endif %}>Suppliers</a><a class="tab" href="?tab=categories" {% if tab == "categories" %}aria-current="page"{% endif %}>Categories</a><a class="tab" href="?tab=warehouses" {% if tab == "warehouses" %}aria-current="page"{% endif %}>Warehouses</a></nav>
-<div class="mt-5 max-w-5xl" hx-get="{% url 'setup' %}?tab={{ tab|urlencode }}" hx-trigger="setup-changed from:body">{% include "setup/_tables.html" %}</div>{% endblock %}
+<div class="mt-5" hx-get="{% url 'setup' %}?tab={{ tab|urlencode }}" hx-trigger="setup-changed from:body">{% include "setup/_tables.html" %}</div>{% endblock %}

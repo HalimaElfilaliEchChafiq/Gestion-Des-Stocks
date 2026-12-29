@@ -145,7 +145,7 @@ function activity(data: ActivityData): EChartsCoreOption {
         stack: "flow",
         data: data.received,
         barMaxWidth: 9,
-        itemStyle: { color: token("ochre") },
+        itemStyle: { color: token("info") },
       },
       {
         name: "Sold and used",
@@ -153,7 +153,7 @@ function activity(data: ActivityData): EChartsCoreOption {
         stack: "flow",
         data: data.left.map((pieces) => -pieces),
         barMaxWidth: 9,
-        itemStyle: { color: token("accent") },
+        itemStyle: { color: token("ink-3") },
       },
     ],
   };
@@ -164,6 +164,18 @@ function addDays(iso: string, count: number): string {
   day.setUTCDate(day.getUTCDate() + count);
   return day.toISOString().slice(0, 10);
 }
+
+function daysBetween(from: string, to: string): number {
+  return Math.round((Date.parse(to) - Date.parse(from)) / 86_400_000);
+}
+
+/** A short delivery leaves no room for the word, which the advice next to the chart explains. */
+function deliveryName(days: number): string {
+  return days > ROOM_FOR_LABEL ? `Delivery\n${days} days` : `${days} d`;
+}
+
+/** Fewer days than this leave no room for the words inside the coloured span. */
+const ROOM_FOR_LABEL = 8;
 
 /** Demand above, stock below, one time axis: when does the shelf run empty? */
 function forecast(data: ForecastData): EChartsCoreOption {
@@ -206,6 +218,21 @@ function forecast(data: ForecastData): EChartsCoreOption {
       fontWeight: 500,
     },
   });
+  const spans: Record<string, unknown>[][] = [
+    [{ xAxis: data.today, name: deliveryName(data.lead_days) }, { xAxis: arrival }],
+  ];
+  const spare = data.stockout_on ? daysBetween(arrival, data.stockout_on) : 0;
+  if (data.stockout_on && spare >= ROOM_FOR_LABEL && days.includes(data.stockout_on)) {
+    spans.push([
+      {
+        xAxis: arrival,
+        name: "Safety\nmargin",
+        itemStyle: { color: token("ochre"), opacity: 0.16 },
+        label: { color: token("warning") },
+      },
+      { xAxis: data.stockout_on },
+    ]);
+  }
   return {
     ...base(),
     legend: legend({ data: ["Past demand", "Forecast", "Stock on the shelf"] }),
@@ -300,9 +327,7 @@ function forecast(data: ForecastData): EChartsCoreOption {
             position: "insideTop",
             lineHeight: 16,
           },
-          data: [
-            [{ xAxis: data.today, name: `Delivery\n${data.lead_days} days` }, { xAxis: arrival }],
-          ],
+          data: spans,
         },
       },
     ],

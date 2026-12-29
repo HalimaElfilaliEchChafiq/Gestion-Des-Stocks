@@ -35,8 +35,9 @@ def class_matrix(rows: list[analysis.ReplenishmentRow]) -> list[dict[str, Any]]:
     value = Counter[str]()
     for item in classes:
         value[item.abc] += int(item.yearly_value)
-    total = sum(value.values()) or 1
-    largest = max(counts.values(), default=1)
+        value[item.abc + item.xyz] += int(item.yearly_value)
+    total = sum(value[abc] for abc in "ABC") or 1
+    largest = max((value[a + x] for a in "ABC" for x in "XYZ"), default=0) or 1
     return [
         {
             "abc": abc,
@@ -46,7 +47,7 @@ def class_matrix(rows: list[analysis.ReplenishmentRow]) -> list[dict[str, Any]]:
                     "abc": abc,
                     "xyz": xyz,
                     "count": counts[abc, xyz],
-                    "weight": round(counts[abc, xyz] / largest * 100),
+                    "weight": round(value[abc + xyz] / largest * 100),
                 }
                 for xyz in "XYZ"
             ],

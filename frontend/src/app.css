@@ -265,6 +265,9 @@
     .table.stack tbody {
       display: block;
     }
+    .table.stack caption {
+      display: block;
+    }
     .table.stack colgroup {
       display: none;
     }
@@ -272,7 +275,7 @@
       @apply sr-only;
     }
     .table.stack tbody tr {
-      @apply relative grid grid-cols-2 gap-x-6 border-b border-line py-2.5;
+      @apply relative grid grid-cols-[repeat(2,minmax(0,1fr))] gap-x-5 border-b border-line py-2.5;
     }
     .table.stack td {
       @apply border-0 px-1 py-0.5 whitespace-normal;
@@ -292,6 +295,9 @@
     }
     .table.stack td.tick {
       @apply absolute top-3 right-1 p-1;
+    }
+    .table.stack td.action {
+      @apply absolute top-2.5 right-0;
     }
   }
   .scroll-x {

@@ -24,6 +24,7 @@ EXAMPLES = (
 REMEMBERED_TURNS = 3
 REMEMBERED_MINUTES = 20
 SHOWN_ROWS = 8
+WORDS = {"on hand": "on the shelf"}  # The word that the other screens use.
 
 
 def _history(request: AppRequest) -> list[Message]:
@@ -47,9 +48,14 @@ def _table(result: Result) -> dict[str, Any]:
     links = [*result.links, *[""] * len(rows)]
     return {
         "result": result,
-        "columns": columns,
+        "columns": [(WORDS.get(column, column), column) for column in columns],
         "rows": [
-            {"cells": [(column, row.get(column)) for column in columns], "link": link}
+            {
+                "cells": [
+                    (WORDS.get(column, column), column, row.get(column)) for column in columns
+                ],
+                "link": link,
+            }
             for row, link in zip(rows, links, strict=False)
         ],
         "more": max((result.total or len(result.rows)) - SHOWN_ROWS, 0),
