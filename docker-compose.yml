@@ -88,9 +88,10 @@ services:
       retries: 20
     deploy: { resources: { limits: { memory: 9g } } }
 
-  # Downloads the model once, then stops.
+  # Downloads the model once, then stops. After a lost connection it continues where it was.
   ollama-model:
     profiles: [assistant]
+    restart: on-failure:10
     image: ollama/ollama:0.40.21@sha256:8079c3b9ed3c128e1eb2f5f59157f5ad895b7050eb8a9fcd4c06f496b282c3fd
     environment: { OLLAMA_HOST: "http://ollama:11434" }
     entrypoint: ["ollama", "pull", "${ASSISTANT_MODEL:-gemma4:e4b}"]
