@@ -4,16 +4,20 @@ import csv
 import io
 from collections.abc import Iterable, Iterator, Sequence
 from decimal import Decimal
+from itertools import chain, islice
 from typing import Any
 
 from openpyxl import Workbook
-from openpyxl.styles import Alignment, Border, Font, PatternFill, Side
+from openpyxl.cell import WriteOnlyCell
+from openpyxl.cell.cell import ILLEGAL_CHARACTERS_RE
+from openpyxl.styles import Alignment, Font, PatternFill
 from openpyxl.utils import get_column_letter
 
 from inventory.models import Product, StockMovement, Warehouse
 
 HEADER_FILL = "14363B"
 MAX_WIDTH = 48
+WIDTH_SAMPLE = 500
 MONEY_FORMAT = "#,##0.00"
 RISKY_STARTS = ("=", "+", "-", "@", "\t", "\r")
 
@@ -34,9 +38,11 @@ PRODUCT_COLUMNS = (
 
 def safe_cell(value: Any) -> Any:
     """Stop a text such as `=HYPERLINK(...)` from being executed by a spreadsheet program."""
-    if isinstance(value, str) and value.startswith(RISKY_STARTS):
-        return f"'{value}"
-    return value
+    if not isinstance(value, str):
+        return value
+    # A workbook cannot hold control characters.
+    text = ILLEGAL_CHARACTERS_RE.sub("", value)
+    return f"'{text}" if text.startswith(RISKY_STARTS) else text
 
 
 def product_columns(warehouses: Sequence[Warehouse]) -> tuple[str, ...]:
@@ -118,31 +124,47 @@ def as_csv(columns: Sequence[str], rows: Iterable[Sequence[Any]]) -> Iterator[st
 
 
 def as_xlsx(title: str, columns: Sequence[str], rows: Iterable[Sequence[Any]]) -> bytes:
-    """Workbook with a frozen header, filters, number formats and readable column widths."""
-    book = Workbook()
-    sheet = book.active
-    sheet.title = title
-    sheet.append([name.replace("_", " ") for name in columns])
-    for cell in sheet[1]:
-        cell.font = Font(bold=True, color="FFFFFF")
-        cell.fill = PatternFill("solid", start_color=HEADER_FILL)
-        cell.alignment = Alignment(vertical="center")
-    widths = [len(name) for name in columns]
-    line = Border(bottom=Side(style="hair", color="C9D2D0"))
-    for values in rows:
-        sheet.append([safe_cell(value) for value in values])
-        for index, cell in enumerate(sheet[sheet.max_row]):
-            cell.border = line
-            if isinstance(cell.value, Decimal):
-                cell.number_format = MONEY_FORMAT
-            widths[index] = max(
-                widths[index], len(str(cell.value if cell.value is not None else ""))
-            )
-    for index, width in enumerate(widths, start=1):
-        sheet.column_dimensions[get_column_letter(index)].width = min(width + 3, MAX_WIDTH)
+    """Workbook with a frozen header, filters, number formats and readable column widths.
+
+    Rows are written one by one, so the time grows with their number and the memory does not.
+    """
+    source = iter(rows)
+    # The widths stand at the top of the file: they come from the first rows.
+    first = [[safe_cell(value) for value in row] for row in islice(source, WIDTH_SAMPLE)]
+    book = Workbook(write_only=True)
+    sheet = book.create_sheet(title)
+    for index, name in enumerate(columns):
+        width = max([len(name), *(len(_shown(row[index])) for row in first)])
+        sheet.column_dimensions[get_column_letter(index + 1)].width = min(width + 3, MAX_WIDTH)
     sheet.row_dimensions[1].height = 22
     sheet.freeze_panes = "B2"
-    sheet.auto_filter.ref = sheet.dimensions
+    sheet.append([_heading(sheet, name) for name in columns])
+    count = 1
+    for values in chain(first, source):
+        sheet.append([_cell(sheet, value) for value in values])
+        count += 1
+    sheet.auto_filter.ref = f"A1:{get_column_letter(len(columns))}{count}"
     output = io.BytesIO()
     book.save(output)
     return output.getvalue()
+
+
+def _shown(value: Any) -> str:
+    return "" if value is None else str(value)
+
+
+def _heading(sheet: Any, name: str) -> WriteOnlyCell:
+    cell = WriteOnlyCell(sheet, name.replace("_", " "))
+    cell.font = Font(bold=True, color="FFFFFF")
+    cell.fill = PatternFill("solid", start_color=HEADER_FILL)
+    cell.alignment = Alignment(vertical="center")
+    return cell
+
+
+def _cell(sheet: Any, value: Any) -> Any:
+    value = safe_cell(value)
+    if not isinstance(value, Decimal):
+        return value
+    cell = WriteOnlyCell(sheet, value)
+    cell.number_format = MONEY_FORMAT
+    return cell
