@@ -380,7 +380,8 @@ def reorder_suggestions(args: Suggestions) -> Result:
     origin = f" from {supplier.name}" if supplier else ""
     return Result(
         "Order today",
-        f"{_products(len(found), 'to order', 'to order')} today{origin} {_where(warehouse)}, for {_money(cost)}.",
+        f"{_products(len(found), 'to order', 'to order')} today{origin} {_where(warehouse)}, "
+        f"for {_money(cost)}.",
         ("sku", "product", "supplier", "warehouse", "on hand", "order", "cost"),
         rows,
         len(found),
@@ -420,7 +421,8 @@ def excess_stock(args: OnlyWarehouse) -> Result:
     value = sum((row.on_hand * row.product.unit_cost for row in found), Decimal(0))
     return Result(
         "Too much stock",
-        f"{_products(len(found), 'has', 'have')} too much stock {_where(warehouse)}, worth {_money(value)}.",
+        f"{_products(len(found), 'has', 'have')} too much stock {_where(warehouse)}, "
+        f"worth {_money(value)}.",
         ("sku", "product", "warehouse", "on hand", "days of cover", "value"),
         rows,
         len(found),
