@@ -21,7 +21,9 @@ def check(**environment: str) -> subprocess.CompletedProcess[str]:
 @pytest.mark.slow
 def test_the_deployment_check_has_no_warning() -> None:
     result = check(
-        SECRET_KEY=string.ascii_letters + string.digits, DATABASE_URL="sqlite://:memory:"
+        SECRET_KEY=string.ascii_letters + string.digits,
+        DATABASE_URL="sqlite://:memory:",
+        HTTPS="true",
     )
     assert result.returncode == 0, result.stderr
 

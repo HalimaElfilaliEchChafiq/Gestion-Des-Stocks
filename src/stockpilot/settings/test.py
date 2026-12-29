@@ -15,6 +15,11 @@ STORAGES = {
 }
 # As in the Docker stack, where sessions come from the cache.
 SESSION_ENGINE = "django.contrib.sessions.backends.cached_db"
+# The same results with any .env file.
+COMPANY_NAME = "Norda Supply"
+CURRENCY = "MAD"
+TIME_ZONE = "Africa/Casablanca"
+API_RATE = "1200/m"
 METRICS_TOKEN = "metrics-token-for-tests"  # noqa: S105
 ASSISTANT_PROVIDER = "builtin"
 FORECAST_MODEL = "blend"
