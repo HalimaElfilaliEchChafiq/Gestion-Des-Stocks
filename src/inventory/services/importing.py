@@ -8,6 +8,7 @@ import csv
 import hashlib
 import io
 import json
+import math
 import re
 import zipfile
 import zlib
@@ -22,7 +23,7 @@ from django.conf import settings
 from django.contrib.auth.models import User
 from django.core.exceptions import ValidationError
 from django.core.files.uploadedfile import UploadedFile
-from django.db import transaction
+from django.db import IntegrityError, transaction
 from django.utils import timezone
 from openpyxl import load_workbook
 from openpyxl.utils.exceptions import InvalidFileException
@@ -52,6 +53,10 @@ WHOLE = {
 TEXT_LIMITS = {"sku": 24, "name": 140, "barcode": 32}
 MAX_MONEY = Decimal("99999999.99")
 CENT = Decimal("0.01")
+# A workbook is a compressed archive: a small file can hide a very large one.
+MAX_UNPACKED_BYTES = 50 * 2**20
+MAX_COLUMNS = 60
+CONTROL = re.compile(r"[\x00-\x08\x0b\x0c\x0e-\x1f\x7f]")
 # Errors of the workbook library for a broken archive or broken XML inside it.
 DAMAGED = (
     InvalidFileException, zipfile.BadZipFile, zlib.error, SyntaxError, LookupError, ValueError,
@@ -122,24 +127,32 @@ def _read_csv(content: bytes) -> list[list[Any]]:
     except UnicodeDecodeError:
         text = content.decode("cp1252", errors="replace")
     try:
-        dialect: Any = csv.Sniffer().sniff(text[:4096], delimiters=",;\t")
+        delimiter = csv.Sniffer().sniff(text[:4096], delimiters=",;\t").delimiter
     except csv.Error:
-        dialect = csv.excel
+        delimiter = ","
     try:
-        return [list(row) for row in csv.reader(io.StringIO(text), dialect)]
+        # Only the separator is guessed. Quotes follow the standard, as in the export.
+        return [list(row) for row in csv.reader(io.StringIO(text), delimiter=delimiter)]
     except csv.Error as error:
         raise ValidationError(f"The CSV file cannot be read: {error}.") from error
 
 
 def _read_xlsx(content: bytes) -> list[list[Any]]:
     try:
+        with zipfile.ZipFile(io.BytesIO(content)) as archive:
+            unpacked = sum(part.file_size for part in archive.infolist())
+        if unpacked > MAX_UNPACKED_BYTES:
+            raise ValidationError("The Excel file is too large once it is unpacked.")
         book = load_workbook(io.BytesIO(content), read_only=True, data_only=True)
     except DAMAGED as error:
         raise ValidationError("The Excel file is damaged or protected.") from error
     try:
         sheet = book.worksheets[0]
         limit = settings.IMPORT_MAX_ROWS + 2
-        return [list(row) for row in sheet.iter_rows(values_only=True, max_row=limit)]
+        return [
+            list(row)
+            for row in sheet.iter_rows(values_only=True, max_row=limit, max_col=MAX_COLUMNS)
+        ]
     except DAMAGED as error:
         raise ValidationError("The Excel file is damaged or protected.") from error
     finally:
@@ -149,7 +162,7 @@ def _read_xlsx(content: bytes) -> list[list[Any]]:
 def _text(value: Any) -> str:
     if isinstance(value, float) and value.is_integer():
         value = int(value)
-    text = " ".join(str(value if value is not None else "").split())
+    text = " ".join(CONTROL.sub(" ", str(value if value is not None else "")).split())
     # The export writes an apostrophe in front of texts that a spreadsheet would execute.
     return text[1:] if text.startswith("'") and text[1:].startswith(RISKY_STARTS) else text
 
@@ -199,6 +212,8 @@ class _Checker:
         for name in ("sku", "name"):
             if not row.values[name]:
                 row.errors.append(f"{name}: missing")
+        if row.values["sku"] and not PRINTABLE_CODE.fullmatch(row.values["sku"]):
+            row.errors.append("sku: only letters without accents, digits and signs")
         self._names(row, raw)
         for name in MONEY:
             self._amount(row, name, raw.get(name))
@@ -333,9 +348,18 @@ def previous_application(batch: ImportBatch) -> ImportBatch | None:
     ).first()
 
 
-@transaction.atomic
 def apply(batch: ImportBatch, user: User) -> dict[str, int]:
     """Write the valid rows, all together or not at all. Rows with errors are left out."""
+    try:
+        return _apply(batch, user)
+    except IntegrityError as error:
+        raise ValidationError(
+            "Somebody saved the same rows or products at the same moment. Check the file again."
+        ) from error
+
+
+@transaction.atomic
+def _apply(batch: ImportBatch, user: User) -> dict[str, int]:
     batch = ImportBatch.objects.select_for_update().get(pk=batch.pk)
     if batch.status != ImportBatch.Status.PREVIEW:
         raise ValidationError("This import is already closed.")
@@ -357,7 +381,9 @@ def apply(batch: ImportBatch, user: User) -> dict[str, int]:
         user, reason=f"Import of {batch.file_name}"[:200], reference=f"IMP-{batch.pk}"
     )
     counts = {"new": 0, "update": 0, "unchanged": 0}
-    for row in valid:
+    # One order for everybody who locks several products: nobody waits for the other in a circle.
+    known = dict(Product.objects.values_list("sku", "pk"))
+    for row in sorted(valid, key=lambda row: known.get(row.values["sku"], math.inf)):
         counts[row.action] += 1
         if row.action == "unchanged":
             continue
