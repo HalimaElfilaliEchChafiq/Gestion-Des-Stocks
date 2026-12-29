@@ -23,10 +23,11 @@
 | Questions answered correctly by the assistant | **67 of 70** with Gemma 4 E4B | 32 of 70 without a language model | `python -m evaluation.assistant final gemma4:e4b`, then the same with `hard` |
 | Product list, 10,000 products and 50 people | **81 ms** for 95 % of the requests | | `./scripts/bench.sh` |
 
-The forecasts and the replay use real sales of a British online shop, never the demo data. StockPilot
-did not reduce the days with an empty shelf against a well-tuned fixed level. It delivered more
-pieces with the same money on the shelf: 3.0 % missing instead of 4.1 %. All numbers, with their
-limits, are in [PERFORMANCE.md](docs/PERFORMANCE.md).
+MASE divides the error by the error of a simple guess on earlier data. The forecasts and the replay
+use real sales of a British online shop, never the demo data. StockPilot did not reduce the days
+with an empty shelf against a well-tuned fixed level. It delivered more pieces with the same money
+on the shelf: 3.0 % missing instead of 4.1 %. All numbers, with their limits, are in
+[PERFORMANCE.md](docs/PERFORMANCE.md).
 
 ## What it does and why
 
