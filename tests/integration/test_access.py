@@ -211,3 +211,20 @@ def test_unknown_addresses(client: Client, as_user: Login, viewer: User) -> None
         page = visitor.get("/nothing-here/")
         assert page.status_code == 404
         assert "Nothing at this address" in page.content.decode()
+
+
+def test_a_new_password_keeps_the_session_and_closes_the_tokens(
+    viewer: User, as_user: Callable[[User], Client]
+) -> None:
+    viewer.set_password("old-password-48")
+    viewer.save()
+    client = as_user(viewer)
+    client.post("/account/", {"label": "Web shop"})
+    entry = {"new_password1": "harbour-crane-91", "new_password2": "harbour-crane-91"}
+    assert client.post("/account/", {**entry, "old_password": "wrong"}).status_code == 422
+    assert viewer.api_tokens.filter(revoked_at=None).count() == 1
+    assert client.post("/account/", {**entry, "old_password": "old-password-48"}).status_code == 302
+    viewer.refresh_from_db()
+    assert viewer.check_password("harbour-crane-91")
+    assert not viewer.api_tokens.filter(revoked_at=None).exists()
+    assert client.get("/account/").status_code == 200

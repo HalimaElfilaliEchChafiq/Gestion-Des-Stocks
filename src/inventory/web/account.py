@@ -7,7 +7,8 @@ from typing import Any
 from django import forms
 from django.conf import settings
 from django.contrib import messages
-from django.contrib.auth.forms import AuthenticationForm
+from django.contrib.auth import update_session_auth_hash
+from django.contrib.auth.forms import AuthenticationForm, PasswordChangeForm
 from django.contrib.auth.views import LoginView
 from django.core.cache import cache
 from django.http import HttpRequest, HttpResponse
@@ -16,7 +17,7 @@ from django.utils import timezone
 
 from inventory.models import ApiToken
 from inventory.services import audit
-from inventory.web.common import AppRequest, page
+from inventory.web.common import UNPROCESSABLE, AppRequest, page
 
 MAX_FAILURES = 8
 LOCK_SECONDS = 300
@@ -77,17 +78,29 @@ def issue_token(request: AppRequest, label: str) -> str:
 
 @page()
 def profile(request: AppRequest) -> HttpResponse:
-    """Own rights and API tokens."""
+    """Own rights, password and API tokens."""
     token = ""
-    if request.method == "POST":
+    changing = "old_password" in request.POST
+    password = PasswordChangeForm(request.user, request.POST if changing else None)
+    password.fields["old_password"].widget.attrs.pop("autofocus", None)
+    if changing and password.is_valid():
+        password.save()
+        request.user.api_tokens.filter(revoked_at=None).update(revoked_at=timezone.now())
+        update_session_auth_hash(request, request.user)
+        audit.record(request.user, "changed", request.user, {"password": "replaced"})
+        messages.success(request, "Password changed. Your API tokens are closed.")
+        return redirect("account")
+    if request.method == "POST" and not changing:
         label = request.POST.get("label", "").strip()[:LABEL_LENGTH] or "API token"
         token = issue_token(request, label)
     context = {
         "tokens": request.user.api_tokens.filter(revoked_at=None),
         "new_token": token,
+        "password": password,
         "sites": [a.warehouse for a in request.user.warehouse_access.select_related("warehouse")],
     }
-    return render(request, "account/profile.html", context)
+    status = UNPROCESSABLE if password.errors else 200
+    return render(request, "account/profile.html", context, status=status)
 
 
 @page()

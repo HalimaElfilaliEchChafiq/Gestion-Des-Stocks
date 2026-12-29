@@ -1,9 +1,19 @@
 {% extends "app.html" %}
 {% block title %}Your account, StockPilot{% endblock %}
 {% block content %}
-<h1>{{ user|person }}</h1>
-<p class="mt-1 text-ink-2">{{ access.role|default:"No role" }}{% if sites %}, records movements in {{ sites|join:" and " }}{% endif %}</p>
-<section class="mt-9 max-w-4xl">
+<h1>Your account</h1>
+<dl class="mt-6 grid grid-cols-2 border-y border-line lg:grid-cols-4">
+  <div class="py-4 pr-6"><dt class="eyebrow">Name</dt><dd class="mt-1 text-lg font-semibold">{{ user|person }}</dd></div>
+  <div class="border-l border-line py-4 pr-6 pl-6"><dt class="eyebrow">Username</dt><dd class="mt-1 text-lg font-semibold">{{ user.username }}</dd></div>
+  <div class="py-4 pr-6 lg:border-l lg:border-line lg:pl-6"><dt class="eyebrow">Role</dt><dd class="mt-1 text-lg font-semibold">{{ access.role|default:"No role" }}</dd></div>
+  <div class="border-l border-line py-4 pl-6"><dt class="eyebrow">Records movements in</dt><dd class="mt-1 text-lg font-semibold">{% if sites %}{{ sites|join:", " }}{% elif access.moves_stock %}All warehouses{% else %}None{% endif %}</dd></div>
+</dl>
+<div class="mt-9 grid grid-cols-1 gap-x-14 gap-y-10 xl:grid-cols-[360px_minmax(0,1fr)]">
+<section>
+  <h2>Password</h2>
+  <form method="post" class="mt-4 space-y-5">{% csrf_token %}{% field password.old_password %}{% field password.new_password1 "At least 8 characters." %}{% field password.new_password2 "The same again." %}<button class="btn">Change the password</button></form>
+</section>
+<section>
   <h2>API tokens</h2>
   <p class="mt-1 max-w-prose text-ink-2">A token gives a program the same rights as you. The <a class="link" href="/api/v1/docs">API documentation</a> lists every call.</p>
   {% if new_token %}<div class="note note-success mt-4" x-data="copy">{% icon "key-round" %}<div class="min-w-0 flex-1"><p class="font-medium">Copy the token now. It is shown only once.</p><p class="code mt-1 break-all" x-ref="text">{{ new_token }}</p></div><button type="button" class="btn btn-sm" x-on:click="run" x-text="label">Copy</button></div>{% endif %}
@@ -13,6 +23,7 @@
   </form>
   {% if tokens %}<div class="scroll-x mt-6"><table class="table"><thead><tr><th>Name</th><th>Starts with</th><th>Created</th><th>Last used</th><th><span class="sr-only">Action</span></th></tr></thead><tbody>
   {% for token in tokens %}<tr><td class="font-medium">{{ token.label }}</td><td class="code">{{ token.prefix }}…</td><td>{{ token.created_at|day }}</td><td>{{ token.last_used_at|ago }}</td><td class="n"><form method="post" action="{% url 'token_revoke' token.pk %}">{% csrf_token %}<button class="btn btn-sm btn-danger">Revoke</button></form></td></tr>{% endfor %}
-  </tbody></table></div>{% endif %}
+  </tbody></table></div>{% else %}<p class="mt-6 text-ink-3">No token yet.</p>{% endif %}
 </section>
+</div>
 {% endblock %}
