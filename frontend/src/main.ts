@@ -1,3 +1,4 @@
+import "./globals";
 import Alpine from "@alpinejs/csp";
 import htmx from "htmx.org";
 import { components } from "./components";
