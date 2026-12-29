@@ -272,7 +272,7 @@ export function components(alpine: Alpine): void {
       return this.count === 0;
     },
     get label() {
-      if (this.count === 0) return "Tick the products to order";
+      if (this.count === 0) return "Tick what to order";
       return this.count === 1 ? "1 product selected" : `${this.count} products selected`;
     },
   }));

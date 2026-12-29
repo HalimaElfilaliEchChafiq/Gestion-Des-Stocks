@@ -23,10 +23,10 @@
   <section aria-labelledby="risk-title">
     <div class="flex items-baseline justify-between"><h2 id="risk-title">Empty before a delivery can arrive</h2>{% if risk_count > risks|length %}<a class="link" href="{% url 'replenishment' %}">All {{ risk_count }}</a>{% endif %}</div>
     {% if risks %}<div class="scroll-x mt-2"><table class="table stack">
-      <thead><tr><th>Product</th><th>Warehouse</th><th class="n">On the shelf</th><th class="n">On order</th><th>Runs out</th><th class="n">Lead time</th><th class="n">Order</th></tr></thead>
+      <thead><tr><th>Product</th><th>Warehouse</th><th class="n">On the shelf</th><th class="n max-2xl:hidden">On order</th><th>Runs out</th><th class="n">Lead time</th><th class="n">Order</th></tr></thead>
       <tbody>{% for row in risks %}<tr>
         <td><a class="flex items-center gap-3" href="{{ row.product.get_absolute_url }}?warehouse={{ row.warehouse.code }}">{% picture row.product 36 %}<span class="min-w-0"><span class="block font-medium hover:underline">{{ row.product.name }}</span><span class="code text-ink-3">{{ row.product.sku }}</span></span></a></td>
-        <td data-label="Warehouse">{{ row.warehouse.name }}</td><td class="n font-medium" data-label="On the shelf">{{ row.on_hand|qty }}</td><td class="n text-ink-2" data-label="On order">{{ row.on_order|qty }}</td>
+        <td data-label="Warehouse">{{ row.warehouse.name }}</td><td class="n font-medium" data-label="On the shelf">{{ row.on_hand|qty }}</td><td class="n text-ink-2 sm:max-2xl:hidden" data-label="On order">{{ row.on_order|qty }}</td>
         <td class="whitespace-nowrap" data-label="Runs out">{% if row.on_hand == 0 %}<span class="font-medium text-danger">Empty now</span>{% else %}{{ row.advice.stockout_on|in_days|capfirst }}{% endif %}</td>
         <td class="n whitespace-nowrap" data-label="Lead time">{{ row.product.lead_days|day_count }}</td><td class="n font-medium" data-label="Order">{% if row.advice.suggested_quantity %}{{ row.advice.suggested_quantity|qty }}{% else %}–{% endif %}</td></tr>{% endfor %}</tbody>
     </table></div>

@@ -128,7 +128,7 @@ function activity(data: ActivityData): EChartsCoreOption {
     legend: legend(),
     xAxis: { ...dayAxis(data.days), axisLabel: { ...dayLabels(), margin: 10 }, position: "bottom" },
     yAxis: {
-      ...valueAxis("pieces per day, in above and out below"),
+      ...valueAxis("received above, sold and used below"),
       axisLabel: { color: token("ink-3"), formatter: (value: number) => number(Math.abs(value)) },
     },
     tooltip: {

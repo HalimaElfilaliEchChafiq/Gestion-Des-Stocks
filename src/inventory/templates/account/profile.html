@@ -11,7 +11,7 @@
 <div class="mt-9 grid grid-cols-1 gap-x-14 gap-y-10 xl:grid-cols-[360px_minmax(0,1fr)]">
 <section>
   <h2>Password</h2>
-  <form method="post" class="mt-4 space-y-5">{% csrf_token %}{% field password.old_password %}{% field password.new_password1 "At least 8 characters." %}{% field password.new_password2 "The same again." %}<button class="btn">Change the password</button></form>
+  <form method="post" class="mt-4 space-y-5">{% csrf_token %}{% field password.old_password %}{% field password.new_password1 "At least 8 characters." %}{% field password.new_password2 %}<button class="btn">Change the password</button></form>
 </section>
 <section>
   <h2>API tokens</h2>

@@ -238,6 +238,14 @@
     outline-offset: 2px;
   }
 
+  /* The arrows of a number field would push the digits out of line with their column. */
+  .table input[type="number"] {
+    appearance: textfield;
+  }
+  .table input[type="number"]::-webkit-inner-spin-button {
+    appearance: none;
+  }
+
   /* Tables */
   .table {
     @apply w-full border-collapse text-left;
@@ -307,6 +315,9 @@
     }
     .table.stack td.tick {
       @apply absolute top-3 right-1 p-1;
+    }
+    .table.stack tr:has(> td.action) > td:first-child {
+      @apply flex min-h-9 items-center pr-32;
     }
     .table.stack td.action {
       @apply absolute top-2.5 right-0;
@@ -419,7 +430,7 @@
     @apply bg-accent-soft text-accent-strong;
   }
   .drawer {
-    @apply fixed inset-y-0 right-0 z-40 flex w-[min(36rem,100vw)] flex-col border-l border-line bg-paper shadow-over;
+    @apply fixed inset-y-0 right-0 z-40 flex w-full max-w-[36rem] flex-col border-l border-line bg-paper shadow-over;
     transition:
       transform 200ms var(--ease-out),
       visibility 200ms;

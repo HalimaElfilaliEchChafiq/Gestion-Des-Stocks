@@ -274,11 +274,17 @@ def _context(request: AppRequest, product: Product) -> dict[str, Any]:
 def detail(request: AppRequest, pk: int) -> HttpResponse:
     """Everything about one product."""
     product = _get(pk)
-    open_lines = (
+    waiting = (
         product.order_lines.filter(order__status__in=("draft", "sent", "partial"))
         .select_related("order__supplier", "order__warehouse")
         .order_by("order__expected_on")
     )
+    today = timezone.localdate()
+    open_lines = [
+        {"line": line, "is_late": bool(line.order.expected_on and line.order.expected_on < today)}
+        for line in waiting
+        if line.quantity_open
+    ]
     context = _context(request, product) | {"open_lines": open_lines}
     return render(request, "products/detail.html", context)
 

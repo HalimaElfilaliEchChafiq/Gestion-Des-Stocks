@@ -14,13 +14,16 @@
     {% if access.manages_catalogue %}<a class="btn btn-primary" href="{% url 'product_create' %}">{% icon "plus" %}New product</a>{% endif %}
   </div>
 </header>
-<form class="mt-5 flex flex-wrap items-center gap-2" role="search" action="{% url 'product_list' %}" hx-get="{% url 'product_list' %}" hx-target="#table" hx-push-url="true" hx-trigger="input changed delay:250ms from:[data-search], change from:select, submit" hx-indicator="#table">
-  <div class="relative w-full sm:w-80"><span class="absolute top-2.5 left-3 text-ink-3">{% icon "search" %}</span>
+<form class="group mt-5 flex flex-wrap items-center gap-2" role="search" action="{% url 'product_list' %}" hx-get="{% url 'product_list' %}" hx-target="#table" hx-push-url="true" hx-trigger="input changed delay:250ms from:[data-search], change from:select, submit" hx-indicator="#table">
+  <div class="relative min-w-0 max-sm:flex-1 sm:w-80"><span class="absolute top-2.5 left-3 text-ink-3">{% icon "search" %}</span>
     <input class="input pl-9" type="search" name="q" data-search value="{{ request.GET.q }}" placeholder="Name, SKU or barcode" aria-label="Name, SKU or barcode"></div>
+  <label class="btn sm:hidden" data-more>{% icon "sliders-horizontal" %}Filters<input type="checkbox" class="sr-only"></label>
+  <div class="contents max-sm:hidden max-sm:group-has-[[data-more]_input:checked]:contents">
   <select class="input w-[calc(50%-4px)] sm:w-auto" name="category" aria-label="Category"><option value="">All categories</option>{% for c in categories %}<option value="{{ c.pk }}" {% if request.GET.category == c.pk|slugify %}selected{% endif %}>{{ c.name }}</option>{% endfor %}</select>
   <select class="input w-[calc(50%-4px)] sm:w-auto" name="supplier" aria-label="Supplier"><option value="">All suppliers</option>{% for s in suppliers %}<option value="{{ s.pk }}" {% if request.GET.supplier == s.pk|slugify %}selected{% endif %}>{{ s.name }}</option>{% endfor %}</select>
   <select class="input w-[calc(50%-4px)] sm:w-auto" name="class" aria-label="Class"><option value="">All classes</option>{% for c in classes %}<option {% if request.GET.class == c %}selected{% endif %}>{{ c }}</option>{% endfor %}</select>
   <select class="input w-[calc(50%-4px)] sm:w-auto" name="state" aria-label="Status"><option value="">Every status</option>{% for value, label in states %}<option value="{{ value }}" {% if request.GET.state == value %}selected{% endif %}>{{ label }}</option>{% endfor %}<option value="empty" {% if request.GET.state == "empty" %}selected{% endif %}>Empty in a warehouse</option><option value="inactive" {% if request.GET.state == "inactive" %}selected{% endif %}>Inactive products</option></select>
+  </div>
   {% if request.GET.sort %}<input type="hidden" name="sort" value="{{ request.GET.sort }}">{% endif %}
   <noscript><button class="btn">Filter</button></noscript>
 </form>

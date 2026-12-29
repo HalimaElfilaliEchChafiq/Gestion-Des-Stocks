@@ -15,7 +15,7 @@ from django.utils.html import format_html
 from django.utils.safestring import SafeString
 
 from inventory.models import Product, PurchaseOrder, StockMovement
-from inventory.services.planning import Urgency
+from inventory.services.planning import Advice, Urgency
 
 register = template.Library()
 
@@ -150,8 +150,14 @@ def gain(value: float | None) -> str:
     if value is None:
         return "–"
     if value < -1:
-        return f"{1 - value:.0f} times larger"
+        return f"{1 - value:.1f} times as large"
     return f"{abs(value):.0%} {'smaller' if value >= 0 else 'larger'}"
+
+
+@register.filter
+def safety_margin(advice: Advice) -> float:
+    """What the reorder point keeps above the expected demand, so that the sum adds up."""
+    return advice.reorder_point - round(advice.lead_demand, 1)
 
 
 @register.filter
