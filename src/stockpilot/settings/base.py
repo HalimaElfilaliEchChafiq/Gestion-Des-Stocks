@@ -83,6 +83,7 @@ REDIS_URL = env.str("REDIS_URL", default="")
 HUEY = {
     "name": "stockpilot",
     "immediate": False,
+    "utc": False,  # The nightly job runs at 02:15 in the time zone below.
     # There is one worker, so a lock that exists when it starts was left by a crash.
     "consumer": {"workers": 1, "worker_type": "thread", "flush_locks": True},
 }
