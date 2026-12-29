@@ -23,7 +23,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 ### Work with the data
 
 - Assistant with fourteen read-only functions, with or without a local language model.
-- Import with a check of every row, applied as a whole or not at all. Excel and CSV export.
+- Import with a check of every row; the correct rows are saved together, in one transaction. Excel and CSV export.
 - REST API with OpenAPI documentation and personal tokens.
 - Four roles and an audit log.
 

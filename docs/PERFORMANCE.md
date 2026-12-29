@@ -154,3 +154,6 @@ Lighthouse 13, desktop, signed in as a manager, on the container:
 |---|---|---|
 | Application | 90 % | 82 % |
 | Services: stock, orders, forecasts, planning | 98 % | 93 % |
+
+A mutation test changes the rules of the stock and of the planning one small step at a time and checks
+that a test notices. It noticed 535 of 623 changes, 86 %, in `stock.py` and `planning.py`.

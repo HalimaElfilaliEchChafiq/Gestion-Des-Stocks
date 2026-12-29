@@ -28,7 +28,7 @@ is public.
 | Repudiation | "I did not order that" | Person and time on each movement; audit log for products, orders, people and sign-ins | `test_catalogue_pages.py` |
 | Information disclosure | Script in a product name | Escaped templates, `json_script` for chart data, a content security policy without inline scripts | `test_catalogue_pages.py` |
 | Information disclosure | Formula in an exported file | Cells that start a formula are written as text | `test_importing.py` |
-| Denial of service | A huge import | 5,000 rows and 5 MB at most, compressed files are measured before they are read | `test_importing.py` |
+| Denial of service | A huge import | 5,000 rows and 5 MB at most, and an Excel file may not unpack to more than 50 MB | `test_robustness.py` |
 | Denial of service | Too many API requests | Limit per token | `test_api.py` |
 | Elevation of privilege | A viewer posts to the address of a form | Every view and API route names the right it needs, checked on the server | `test_access.py` |
 

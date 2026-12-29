@@ -49,7 +49,7 @@ src/inventory/
     stock.py             the only module that writes stock
     purchasing.py        life of a purchase order
     forecasting.py       forecasts and their backtest, on plain tables
-    planning.py          safety stock, reorder point, order size, ABC/XYZ: pure functions
+    planning.py          safety stock, reorder point, order size: pure functions
     analysis.py          nightly job and the questions the screens ask
     importing.py         check a file, then apply it as a whole
     permissions.py       roles and rights

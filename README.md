@@ -20,7 +20,7 @@
 | Pieces delivered from the shelf, same stock value | **97.0 %** (96.2 to 97.6) | 95.9 % (94.6 to 96.9) with a tuned fixed reorder level | same |
 | Days with an empty shelf, per 100, same stock value | 1.17 (1.02 to 1.34) | 1.15 (0.95 to 1.34): no difference | same |
 | 1,000 simultaneous sales of the last 100 pieces | **exactly 100 accepted**, never below zero | | `docker compose run --rm test` |
-| Questions answered correctly by the assistant | **67 of 70** with Gemma 4 E4B | 32 of 70 without a language model | `python -m evaluation.assistant final gemma4:e4b` |
+| Questions answered correctly by the assistant | **67 of 70** with Gemma 4 E4B | 32 of 70 without a language model | `python -m evaluation.assistant final gemma4:e4b`, then the same with `hard` |
 | Product list, 10,000 products and 50 people | **81 ms** for 95 % of the requests | | `./scripts/bench.sh` |
 
 The forecasts and the replay use real sales of a British online shop, never the demo data. StockPilot
@@ -45,7 +45,8 @@ from whom.
   line. One click turns the advice into a purchase order.
 - **An assistant that only reads.** It answers in plain language from the real data and cannot change
   anything.
-- **Safe import.** Every row is checked first; a file is saved as a whole or not at all.
+- **Safe import.** Every row is checked first. The correct rows are saved together after you confirm; rows with a
+  problem are listed and left out.
 - **Works offline.** No page asks another server for anything.
 
 | Product | Replenishment |
@@ -210,6 +211,7 @@ and checked against a known SHA-256.
 | `uv run python -m evaluation.report final` | The same on the held-out year | about 40 min |
 | `uv run python -m evaluation.assistant final matcher` | 40 questions without a language model | 15 s |
 | `uv run python -m evaluation.assistant final gemma4:e4b` | The same with Ollama running | 1 to 2 min |
+| `uv run python -m evaluation.assistant hard gemma4:e4b` | The 30 harder questions | 1 to 2 min |
 | `./scripts/bench.sh` | Load test with 10,000 products and 50 people | about 5 min |
 
 Set `PYTHONPATH=src` first. The pretrained models are included when you install them with
