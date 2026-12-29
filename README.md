@@ -203,6 +203,9 @@ If PowerShell refuses to run scripts, start them with
 
 This version uses SQLite and needs no other service. The setup takes three to five minutes.
 
+There is also a dev container for VS Code. On Windows, choose **Dev Containers: Clone Repository in
+Container Volume**: in a shared Windows folder the setup takes about 20 minutes and a start one minute.
+
 ## Reproduce the results
 
 The public sales data (41 MB, CC BY 4.0) is downloaded once to `.cache/stockpilot` in your home folder
