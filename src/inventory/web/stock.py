@@ -20,6 +20,7 @@ from inventory.web.common import (
     AppRequest,
     active_warehouses,
     as_date,
+    as_id,
     chosen_warehouse,
     dialog,
     is_partial,
@@ -44,8 +45,8 @@ def filtered(request: HttpRequest) -> QuerySet[StockMovement]:
         movements = movements.filter(kind=params["kind"])
     if params.get("warehouse"):
         movements = movements.filter(warehouse__code=params["warehouse"])
-    if params.get("person", "").isdecimal():
-        movements = movements.filter(recorded_by_id=int(params["person"]))
+    if (person := as_id(params.get("person", ""))) is not None:
+        movements = movements.filter(recorded_by_id=person)
     if text := params.get("q", "").strip():
         movements = movements.filter(
             Q(product__sku__icontains=text)
@@ -188,7 +189,9 @@ def _by_code(code: str) -> Product | None:
     code = code.strip()
     if not code:
         return None
-    return Product.objects.filter(Q(barcode=code) | Q(sku__iexact=code), is_active=True).first()
+    active = Product.objects.filter(is_active=True)
+    # The number under the bars wins over a SKU that looks the same.
+    return active.filter(barcode=code).first() or active.filter(sku__iexact=code).first()
 
 
 @page(Action.MOVE_STOCK)

@@ -12,7 +12,16 @@ from django.utils import timezone
 from inventory.models import AuditEntry, Category, Supplier, Warehouse, WarehouseAccess
 from inventory.services import audit
 from inventory.services.permissions import Action, Role
-from inventory.web.common import AppRequest, as_date, dialog, is_partial, page, paginate, toast
+from inventory.web.common import (
+    AppRequest,
+    as_date,
+    as_id,
+    dialog,
+    is_partial,
+    page,
+    paginate,
+    toast,
+)
 from inventory.web.forms import CategoryForm, PersonForm, SupplierForm, WarehouseForm
 
 KINDS: dict[str, tuple[type[Model], Any, Action]] = {
@@ -65,13 +74,20 @@ def _people() -> Any:
     return User.objects.prefetch_related("groups", access).order_by("first_name", "username")
 
 
+def _role(person: User) -> str:
+    """Role shown on the page. An account made with `createsuperuser` may do everything."""
+    if person.is_superuser:
+        return Role.ADMIN
+    return next((group.name for group in person.groups.all()), "")
+
+
 @page(Action.MANAGE_PEOPLE)
 def people(request: AppRequest) -> HttpResponse:
     """People and their roles."""
     rows = [
         {
             "person": person,
-            "role": next((g.name for g in person.groups.all()), "No role"),
+            "role": _role(person) or "No role",
             "warehouses": [a.warehouse.name for a in person.warehouse_access.all()],
         }
         for person in _people()
@@ -91,6 +107,9 @@ def _save_person(form: PersonForm, actor: User, *, is_new: bool) -> User:
     person = form.save(commit=False)
     if form.cleaned_data["password"]:
         person.set_password(form.cleaned_data["password"])
+    if form.cleaned_data["role"] != Role.ADMIN:
+        # Otherwise an account made with `createsuperuser` would keep every right.
+        person.is_superuser = person.is_staff = False
     person.save()
     person.groups.set([Group.objects.get_or_create(name=form.cleaned_data["role"])[0]])
     WarehouseAccess.objects.filter(user=person).delete()
@@ -128,7 +147,7 @@ def person(request: AppRequest, pk: int | None = None) -> HttpResponse:
     initial = {}
     if instance:
         initial = {
-            "role": next((g.name for g in instance.groups.all()), Role.VIEWER),
+            "role": _role(instance) or Role.VIEWER,
             "warehouses": [a.warehouse_id for a in instance.warehouse_access.all()],
         }
     form = PersonForm(request.POST or None, instance=instance, initial=initial)
@@ -151,11 +170,11 @@ def audit_log(request: AppRequest) -> HttpResponse:
     params = request.GET
     entries = AuditEntry.objects.select_related("actor")
     if not params.get("sign_ins"):
-        entries = entries.exclude(action__in=("signed in", "signed out"))
+        entries = entries.exclude(action="signed in")
     if (kind := params.get("type", "")) != "":
         entries = entries.filter(object_type=kind)
-    if params.get("person", "").isdecimal():
-        entries = entries.filter(actor=int(params["person"]))
+    if (person_id := as_id(params.get("person", ""))) is not None:
+        entries = entries.filter(actor=person_id)
     for name, lookup in (("from", "at__date__gte"), ("to", "at__date__lte")):
         if moment := as_date(params.get(name, "")):
             entries = entries.filter(**{lookup: moment})

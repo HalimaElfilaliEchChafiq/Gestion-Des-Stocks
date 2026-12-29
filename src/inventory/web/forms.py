@@ -12,6 +12,7 @@ from inventory.services.permissions import Access, Role
 from inventory.services.stock import MAX_QUANTITY, Kind
 
 COUNT, TRANSFER = "count", "transfer"
+MAX_PHOTO_BYTES = 5 * 2**20
 MOVE_KINDS = (
     (Kind.RECEIPT, "Receive"),
     (Kind.SALE, "Sell"),
@@ -75,6 +76,25 @@ class ProductForm(forms.ModelForm[Product]):
     def clean_sku(self) -> str:
         """SKUs are written in capitals, so that BRG-1 and brg-1 are the same product."""
         return str(self.cleaned_data["sku"]).upper()
+
+    def clean_photo(self) -> Any:
+        """A picture of the catalogue does not need more than a few megabytes."""
+        photo = self.cleaned_data["photo"]
+        if photo and photo.size > MAX_PHOTO_BYTES:
+            raise forms.ValidationError(
+                f"Choose a picture of at most {MAX_PHOTO_BYTES // 2**20} MB."
+            )
+        return photo
+
+    def clean(self) -> dict[str, Any]:
+        """A scanned code must lead to one product: no SKU may equal the barcode of another."""
+        data = super().clean() or self.cleaned_data
+        others = Product.objects.exclude(pk=self.instance.pk)
+        if (sku := data.get("sku")) and (other := others.filter(barcode=sku).first()):
+            self.add_error("sku", f"This is the barcode of {other}.")
+        if (code := data.get("barcode")) and (other := others.filter(sku__iexact=code).first()):
+            self.add_error("barcode", f"This is the SKU of {other}.")
+        return data
 
 
 class SupplierForm(forms.ModelForm[Supplier]):

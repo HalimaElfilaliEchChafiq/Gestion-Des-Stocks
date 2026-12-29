@@ -5,7 +5,9 @@ from collections.abc import Callable, Mapping, Sequence
 from datetime import date
 from functools import wraps
 from typing import Any, Concatenate
+from urllib.parse import urlencode, urlsplit
 
+from django.conf import settings
 from django.contrib.auth.decorators import login_required
 from django.contrib.auth.models import User
 from django.core.exceptions import ValidationError
@@ -13,13 +15,14 @@ from django.core.paginator import Page, Paginator
 from django.db.models import QuerySet
 from django.http import HttpRequest, HttpResponse, QueryDict
 from django.http.response import HttpResponseBase
-from django.shortcuts import render
+from django.shortcuts import render, resolve_url
 
 from inventory.models import Warehouse
 from inventory.services.permissions import Access, Action
 
 PAGE_SIZES = (25, 50, 100)
 UNPROCESSABLE = 422
+MAX_ID_DIGITS = 18  # What a database key can hold.
 
 
 class AppRequest(HttpRequest):
@@ -43,7 +46,17 @@ def page[**P](
             request.access.require(action)
             return view(request, *args, **kwargs)
 
-        return login_required(wrapped)  # type: ignore[return-value]
+        protected = login_required(wrapped)
+
+        def guarded(request: HttpRequest, *args: P.args, **kwargs: P.kwargs) -> HttpResponseBase:
+            if is_partial(request) and not request.user.is_authenticated:
+                # The session ended: the whole page goes to the login, not only this fragment.
+                here = urlsplit(request.headers.get("HX-Current-URL", "")).path
+                target = f"{resolve_url(settings.LOGIN_URL)}?{urlencode({'next': here or '/'})}"
+                return HttpResponse(status=204, headers={"HX-Redirect": target})
+            return protected(request, *args, **kwargs)  # type: ignore[arg-type]
+
+        return wraps(view)(guarded)  # type: ignore[return-value]
 
     return decorate
 
@@ -79,6 +92,11 @@ def as_date(text: str) -> date | None:
         return date.fromisoformat(text)
     except ValueError:
         return None
+
+
+def as_id(text: str) -> int | None:
+    """Key of a filter in the address, or None when it is empty, wrong or impossible."""
+    return int(text) if text.isdecimal() and len(text) <= MAX_ID_DIGITS else None
 
 
 def messages_of(error: ValidationError) -> str:

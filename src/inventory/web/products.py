@@ -31,6 +31,7 @@ from inventory.web.common import (
     PAGE_SIZES,
     AppRequest,
     active_warehouses,
+    as_id,
     chosen_warehouse,
     is_partial,
     page,
@@ -49,7 +50,7 @@ SORTS = {
 HISTORY_SHOWN = 70
 AUDITED = (
     "sku", "barcode", "name", "category", "supplier", "unit_cost", "sale_price",
-    "lead_time_days", "min_order_qty", "pack_size", "is_active",
+    "lead_time_days", "min_order_qty", "pack_size", "is_active", "description", "photo",
 )  # fmt: skip
 URGENCIES = {
     planning.Urgency.OUT: "Out of stock",
@@ -74,8 +75,8 @@ def filtered(request: HttpRequest) -> QuerySet[Product]:
             Q(name__icontains=word) | Q(sku__icontains=word) | Q(barcode__startswith=word)
         )
     for name, path in (("category", "category_id"), ("supplier", "supplier_id")):
-        if params.get(name, "").isdecimal():
-            products = products.filter(**{path: int(params[name])})
+        if (chosen := as_id(params.get(name, ""))) is not None:
+            products = products.filter(**{path: chosen})
     letters = params.get("class", "").upper()
     if letters[:1] in {"A", "B", "C"}:
         products = products.filter(classification__abc=letters[0])
@@ -372,7 +373,7 @@ def qr_svg(code: str) -> SafeString:
 @page()
 def labels(request: AppRequest) -> HttpResponse:
     """Printable labels for the chosen products."""
-    ids = [int(pk) for pk in request.GET.getlist("id") if pk.isdecimal()][:MAX_LABELS]
+    ids = [pk for text in request.GET.getlist("id") if (pk := as_id(text))][:MAX_LABELS]
     chosen = list(Product.objects.filter(pk__in=ids))
     drawn: list[dict[str, Any]] = [
         {"product": p, "barcode": barcode_svg(p.barcode), "qr": qr_svg(p.barcode)} for p in chosen

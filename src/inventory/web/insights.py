@@ -76,7 +76,7 @@ def classes(request: AppRequest) -> HttpResponse:
         "matrix": matrix,
         "chosen": chosen,
         "advice": ADVICE[chosen],
-        "products": products,
+        "results": paginate(request, products, 50),
         "run": ForecastRun.objects.first(),
         "tab": "classes",
     }
@@ -102,6 +102,7 @@ def forecasts(request: AppRequest) -> HttpResponse:
     items = (
         DemandForecast.objects.filter(run=run)
         .select_related("product", "warehouse")
+        .defer("low", "high")
         .order_by("product__name", "warehouse__name")
     )
     rows = [

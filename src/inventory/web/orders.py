@@ -19,6 +19,7 @@ from inventory.services.permissions import Action
 from inventory.web.common import (
     AppRequest,
     active_warehouses,
+    as_id,
     chosen_warehouse,
     is_partial,
     messages_of,
@@ -40,9 +41,9 @@ def _create_orders(request: AppRequest) -> HttpResponse:
     lines: dict[tuple[int, int], dict[int, int]] = defaultdict(dict)
     picks = [pick.split(":") for pick in request.POST.getlist("pick")]
     pairs = [
-        (int(p), int(w))
+        (product_id, warehouse_id)
         for p, w in (x for x in picks if len(x) == 2)  # noqa: PLR2004
-        if p.isdecimal() and w.isdecimal()
+        if (product_id := as_id(p)) and (warehouse_id := as_id(w))
     ]
     products = Product.objects.select_related("supplier").in_bulk([p for p, _ in pairs])
     warehouses = Warehouse.objects.in_bulk([w for _, w in pairs])
@@ -207,9 +208,9 @@ def _save_lines(request: AppRequest, order: PurchaseOrder) -> str:
 
 def _receive(request: AppRequest, order: PurchaseOrder) -> str:
     quantities = {
-        int(name.removeprefix("line-")): _number(str(value) or "0")
+        pk: _number(str(value) or "0")
         for name, value in request.POST.items()
-        if name.startswith("line-") and name.removeprefix("line-").isdecimal()
+        if name.startswith("line-") and (pk := as_id(name.removeprefix("line-")))
     }
     if any(quantity < 0 for quantity in quantities.values()):
         raise ValidationError("Enter whole numbers.")

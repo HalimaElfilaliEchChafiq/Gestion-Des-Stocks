@@ -1,4 +1,7 @@
-"""Database triggers that refuse UPDATE and DELETE on the ledger, whatever the client."""
+"""Database triggers that refuse UPDATE and DELETE on the ledger, whatever the client.
+
+Emptying the whole table with TRUNCATE stays possible for the owner of the database.
+"""
 
 from django.db.backends.base.base import BaseDatabaseWrapper
 

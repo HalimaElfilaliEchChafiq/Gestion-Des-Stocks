@@ -136,7 +136,7 @@ def test_an_operator_receives_only_at_home(
 
 def test_insight_pages(nora: Client, planned: Product) -> None:
     assert nora.get("/insights/").context["matrix"][0]["cells"][0]["count"] == 1
-    assert list(nora.get("/insights/", {"class": "CZ"}).context["products"]) == []
+    assert list(nora.get("/insights/", {"class": "CZ"}).context["results"]) == []
     assert nora.get("/insights/", {"class": "??"}).context["chosen"] == "AX"
     quality = nora.get("/insights/forecasts/")
     assert (quality.context["better"], quality.context["compared"]) == (1, 1)

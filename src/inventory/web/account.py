@@ -5,6 +5,7 @@ import secrets
 from typing import Any
 
 from django import forms
+from django.conf import settings
 from django.contrib import messages
 from django.contrib.auth.forms import AuthenticationForm
 from django.contrib.auth.views import LoginView
@@ -23,21 +24,29 @@ TOKEN_PREFIX = "sp_"  # noqa: S105 - not a secret
 LABEL_LENGTH = 60
 
 
+def client_address(request: HttpRequest) -> str:
+    """Address of the visitor. Behind the HTTPS proxy it is the last one that the proxy added."""
+    forwarded = request.headers.get("X-Forwarded-For", "")
+    if settings.SECURE_PROXY_SSL_HEADER and forwarded:
+        return forwarded.rsplit(",", 1)[-1].strip()
+    return str(request.META.get("REMOTE_ADDR", ""))
+
+
 class SignInForm(AuthenticationForm):
     """Slows down guessing: after some failures a name is refused for a few minutes."""
 
     def clean(self) -> dict[str, Any]:
         """Check the password unless the name is locked."""
         name = str(self.cleaned_data.get("username", "")).casefold()
-        address = self.request.META.get("REMOTE_ADDR", "") if self.request else ""
+        address = client_address(self.request) if self.request else ""
         key = f"login:{hashlib.sha256(f'{name}|{address}'.encode()).hexdigest()}"
-        failures = cache.get(key, 0)
-        if failures >= MAX_FAILURES:
+        if cache.get(key, 0) >= MAX_FAILURES:
             raise forms.ValidationError("Too many attempts. Try again in five minutes.")
         try:
             data = super().clean()
         except forms.ValidationError:
-            cache.set(key, failures + 1, LOCK_SECONDS)
+            if not cache.add(key, 1, LOCK_SECONDS):
+                cache.incr(key)
             raise
         cache.delete(key)
         return data

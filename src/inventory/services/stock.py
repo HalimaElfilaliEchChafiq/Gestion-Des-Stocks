@@ -96,6 +96,12 @@ def _lock(product_id: int, warehouse_ids: Sequence[int]) -> dict[int, StockLevel
     return {level.warehouse_id: level for level in levels}
 
 
+def _printable(text: str) -> str:
+    """Text without control characters: a line of the ledger can never be corrected later."""
+    visible = "".join(letter if letter.isprintable() else " " for letter in text)
+    return " ".join(visible.split())
+
+
 def _append(
     level: StockLevel,
     kind: Kind,
@@ -118,8 +124,8 @@ def _append(
         balance_after=balance,
         occurred_at=details.occurred_at or timezone.now(),
         recorded_by=details.user,
-        reason=details.reason.strip(),
-        reference=details.reference.strip(),
+        reason=_printable(details.reason),
+        reference=_printable(details.reference),
         transfer_id=transfer_id,
         order_line=order_line,
     )

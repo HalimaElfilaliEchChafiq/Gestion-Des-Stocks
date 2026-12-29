@@ -15,7 +15,7 @@ from django.http import HttpResponse
 from django.shortcuts import render
 from django.utils import timezone
 
-from inventory.models import ForecastRun, MovementFlag, PurchaseOrder, StockMovement
+from inventory.models import MovementFlag, PurchaseOrder, StockMovement
 from inventory.services import analysis
 from inventory.web.common import AppRequest, page
 
@@ -140,7 +140,7 @@ def activity(request: AppRequest) -> HttpResponse:
         ],
         "orders": [(order, order.is_late(today)) for order in orders],
         "flags": MovementFlag.objects.count(),
-        "run": (run := ForecastRun.objects.first()),
+        "run": (run := analysis.latest_run()),
         "has_forecast": run is not None and run.forecasts.exists(),
     }
     return render(request, "dashboard/_activity.html", context)
