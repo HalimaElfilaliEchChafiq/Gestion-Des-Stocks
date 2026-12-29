@@ -145,6 +145,7 @@ Lighthouse 13, desktop, signed in as a manager, on the container:
 | | |
 |---|---|
 | Image without the graphics card packages | 1.31 GB |
+| Image with PyTorch and CUDA, for the forecasts on a graphics card | 10.6 GB |
 | Build with an empty cache | 4 min 4 s |
 | From empty volumes to a working website, image ready | about 1 min |
 

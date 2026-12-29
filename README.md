@@ -181,7 +181,9 @@ docker compose -f docker-compose.yml -f docker-compose.gpu.yml up --build
 
 On Windows, Docker Desktop needs its WSL 2 engine. On Linux, install the
 [NVIDIA Container Toolkit](https://docs.nvidia.com/datacenter/cloud-native/container-toolkit/latest/install-guide.html).
-The image grows by several gigabytes and the models need 7 GB. On an RTX 5060 Laptop, forecasting all
+The image takes 10.6 GB on disk and the models 7 GB more. The first forecasts come from the default
+models; click **Compute again** on the Analysis page to use Chronos-2. The first
+question can take over a minute while the model loads, the next ones a few seconds. On an RTX 5060 Laptop, forecasting all
 298 series takes 13 seconds with Chronos-2 and 30 seconds with the default models on six processor
 cores.
 
