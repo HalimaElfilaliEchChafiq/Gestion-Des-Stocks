@@ -1,6 +1,7 @@
 """Language models that can choose a function: a local Ollama server or an OpenAI-compatible one."""
 
 import json
+import time
 from dataclasses import dataclass, field
 from typing import Any, Protocol
 
@@ -98,10 +99,14 @@ class Ollama:
             }
             for m in messages
         ]
+        start = time.monotonic()
         for temperature in RETRY_TEMPERATURES[:-1]:
             try:
                 reply = self._ask(sent, tools, temperature)
             except ProviderError:
+                # A quick failure may be bad luck. After a long wait, another try only blocks.
+                if time.monotonic() - start > settings.ASSISTANT_TIMEOUT / 3:
+                    raise
                 continue
             if reply.text or reply.calls:
                 return reply

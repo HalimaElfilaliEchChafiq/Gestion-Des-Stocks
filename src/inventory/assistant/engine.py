@@ -13,6 +13,7 @@ import time
 from dataclasses import dataclass, field
 from typing import Any
 
+from django.conf import settings
 from django.utils import timezone
 
 from inventory.assistant import matcher, providers
@@ -185,7 +186,10 @@ def _with_model(question: str, provider: Provider, history: list[Message]) -> An
     schemas = [tool.schema() for tool in TOOLS.values()]
     steps: list[Step] = []
     text, nudged = "", False
+    deadline = time.monotonic() + settings.ASSISTANT_TIMEOUT
     for _ in range(MAX_ROUNDS):
+        if time.monotonic() > deadline:
+            break
         reply = provider.chat(messages, schemas)
         text = clean(reply.text)
         if not reply.calls and not steps:

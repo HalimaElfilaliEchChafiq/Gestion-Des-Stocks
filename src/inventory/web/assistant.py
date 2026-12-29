@@ -4,6 +4,7 @@ from datetime import timedelta
 from typing import Any
 
 from django.conf import settings
+from django.core.cache import cache
 from django.http import HttpResponse
 from django.shortcuts import render
 from django.utils import timezone
@@ -64,7 +65,15 @@ def panel(request: AppRequest) -> HttpResponse:
     question = request.POST.get("question", "").strip()[: engine.MAX_QUESTION]
     if not question:
         return HttpResponse(status=204)
-    answer = engine.ask(question, history=_history(request))
+    # One question at a time per person: a language model can keep a web process busy for a while.
+    busy = f"assistant:{request.user.pk}"
+    if not cache.add(busy, 1, settings.ASSISTANT_TIMEOUT * 2):
+        answer = engine.Answer("I am still working on your last question. Ask again in a moment.")
+    else:
+        try:
+            answer = engine.ask(question, history=_history(request))
+        finally:
+            cache.delete(busy)
     AssistantTurn.objects.create(
         user=request.user,
         question=question,

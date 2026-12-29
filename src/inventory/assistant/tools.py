@@ -6,6 +6,7 @@ and its arguments; the arguments are validated here like any other user input.
 
 import re
 import unicodedata
+from collections import Counter
 from collections.abc import Callable
 from dataclasses import dataclass, field
 from datetime import timedelta
@@ -822,11 +823,12 @@ def suppliers(args: OneSupplier) -> Result:
     """
     chosen = _named(Supplier, args.supplier, "supplier")
     found = [chosen] if chosen else list(Supplier.objects.order_by("lead_time_days", "name"))
+    products = Counter(Product.objects.order_by().values_list("supplier", flat=True))
     rows = [
         {
             "supplier": s.name,
             "lead time in days": s.lead_time_days,
-            "products": s.products.count(),
+            "products": products[s.pk],
             "email": s.email,
         }
         for s in found
