@@ -27,11 +27,18 @@ Login = Callable[[User], Client]
 HUGE = "9" * 30
 
 
-def test_a_large_workbook_is_written_in_seconds() -> None:
-    rows = [("2026-12-01", f"SKU-{n}", "Ball bearing", n) for n in range(20_000)]
-    start = time.perf_counter()
-    content = exporting.as_xlsx("Movements", ("time", "sku", "product", "quantity"), rows)
-    assert time.perf_counter() - start < 15
+def test_the_time_to_write_a_workbook_grows_with_its_rows() -> None:
+    """Processor time, so that a slow or busy computer gives the same result."""
+
+    def write(rows: int) -> tuple[bytes, float]:
+        lines = [("2026-12-01", f"SKU-{n}", "Ball bearing", n) for n in range(rows)]
+        start = time.process_time()
+        content = exporting.as_xlsx("Movements", ("time", "sku", "product", "quantity"), lines)
+        return content, time.process_time() - start
+
+    _, small = write(4_000)
+    content, large = write(20_000)
+    assert large < 15 * small  # five times the rows; a slow algorithm would need 25 times
     sheet = load_workbook(io.BytesIO(content)).active
     assert sheet is not None
     assert (sheet.max_row, sheet.freeze_panes) == (20_001, "B2")
