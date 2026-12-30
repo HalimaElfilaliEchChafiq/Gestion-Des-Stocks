@@ -7,9 +7,7 @@
 [![License: MIT](https://img.shields.io/badge/license-MIT-0b5f66)](LICENSE)
 ![Docker Compose](https://img.shields.io/badge/docker-compose-0b5f66)
 
-[![Overview: stock value, products at risk and what to order today](docs/screenshots/overview.png)](https://halima-elfilali-portfolio.netlify.app/projects/stockpilot)
-
-[Watch the three-minute video on the project page](https://halima-elfilali-portfolio.netlify.app/projects/stockpilot).
+![Overview: stock value, products at risk and what to order today](docs/screenshots/overview.png)
 
 ## Results at a glance
 

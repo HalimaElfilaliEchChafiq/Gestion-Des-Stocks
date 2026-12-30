@@ -131,11 +131,9 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: lycheeverse/lychee-action@e7477775783ea5526144ba13e8db5eec57747ce8 # v2.9.0
         with:
-          # The application runs on your computer. The project page and this repository are
-          # published separately, so they cannot be checked from here.
+          # The application runs on your computer, so its address cannot be checked from here.
           args: >-
             --no-progress --max-retries 3
             --exclude "127.0.0.1" --exclude "localhost"
-            --exclude "halima-elfilali-portfolio.netlify.app/projects/stockpilot"
             --exclude "github.com/HalimaElfilaliEchChafiq/stockpilot"
             README.md CONTRIBUTING.md CHANGELOG.md docs

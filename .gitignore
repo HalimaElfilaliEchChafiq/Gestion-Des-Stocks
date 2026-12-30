@@ -38,7 +38,7 @@ node_modules/
 test-results/
 playwright-report/
 
-# Data, models and videos are generated or downloaded, never committed
+# Data, models and media are generated or downloaded, never committed
 /data/
 /reports/
 *.parquet
