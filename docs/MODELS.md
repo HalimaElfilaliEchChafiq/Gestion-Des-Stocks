@@ -16,6 +16,20 @@ processor and need no download. Everything below is optional except the first ro
 Licenses and revisions were checked on 28 December 2026. Video memory includes about 1.3 GB used by
 the desktop for the three language models.
 
+## Run the optional models faster
+
+Everything works on a processor. On a computer with an NVIDIA graphics card, one more file switches on
+Chronos-2 and the language model:
+
+```sh
+docker compose -f docker-compose.yml -f docker-compose.gpu.yml up --build
+```
+
+It needs a recent driver, 8 GB of video memory and about 18 GB of disk space. On Linux, install the
+[NVIDIA Container Toolkit](https://docs.nvidia.com/datacenter/cloud-native/container-toolkit/latest/install-guide.html).
+The first forecasts come from the default models; click **Compute again** on the Analysis page to use
+Chronos-2.
+
 ## Which model answers questions
 
 Each model answered 70 questions about the demo company: 40 usual ones, and 30 harder ones with

@@ -26,8 +26,8 @@
 MASE divides the error by the error of a simple guess on earlier data. The forecasts and the replay
 use real sales of a British online shop, never the demo data. StockPilot did not reduce the days
 with an empty shelf against a well-tuned fixed level. It delivered more pieces with the same money
-on the shelf: 3.0 % missing instead of 4.1 %. All numbers, with their limits, are in
-[PERFORMANCE.md](docs/PERFORMANCE.md).
+on the shelf: 3.0 % missing instead of 4.1 %. Speed depends on the computer. All numbers, with their
+limits, are in [PERFORMANCE.md](docs/PERFORMANCE.md).
 
 ## What it does and why
 
@@ -81,7 +81,7 @@ The orange zone is the most important rule: there is one door for stock. More in
 
 ## Quick start with Docker
 
-You need no account, no API key and no graphics card.
+You need no account and no API key, and an ordinary computer is enough.
 
 ### 1. Prerequisites
 
@@ -116,9 +116,9 @@ In Windows PowerShell: `Copy-Item .env.example .env`
 docker compose up --build
 ```
 
-The first start takes about 6 minutes with a fast connection: it downloads the packages, builds the
-image, creates the demo company with 18 months of movements and computes the first forecasts. Later
-starts take a few seconds. It is ready when you see:
+The first start takes several minutes, depending on your computer and connection. It downloads the
+packages, builds the image, creates the demo company with 18 months of movements and computes the first
+forecasts. Later starts are much faster. It is ready when you see:
 
 ```text
 setup-1   | Demo company ready.
@@ -168,24 +168,8 @@ spelling mistakes. It is a download of 6.6 GB and needs about 9 GB of memory for
 1. In `.env`, change `ASSISTANT_PROVIDER=builtin` to `ASSISTANT_PROVIDER=ollama`.
 2. Run `docker compose --profile assistant up --build`.
 
-On a processor an answer takes 10 to 45 seconds; a graphics card needs one to three.
-
-## Graphics card
-
-With an NVIDIA card, 8 GB of video memory and a recent driver, one more file switches on the
-pretrained forecasting model and the language model:
-
-```sh
-docker compose -f docker-compose.yml -f docker-compose.gpu.yml up --build
-```
-
-On Windows, Docker Desktop needs its WSL 2 engine. On Linux, install the
-[NVIDIA Container Toolkit](https://docs.nvidia.com/datacenter/cloud-native/container-toolkit/latest/install-guide.html).
-The image takes 10.6 GB on disk and the models 7 GB more. The first forecasts come from the default
-models; click **Compute again** on the Analysis page to use Chronos-2. The first
-question can take over a minute while the model loads, the next ones a few seconds. On an RTX 5060 Laptop, forecasting all
-298 series takes 13 seconds with Chronos-2 and 30 seconds with the default models on six processor
-cores.
+The first answer is slow because the model has to load. After that, the speed depends on your computer.
+[MODELS.md](docs/MODELS.md) describes every optional model.
 
 ## Development without Docker
 
@@ -201,24 +185,26 @@ You need [uv](https://docs.astral.sh/uv/getting-started/installation/),
 If PowerShell refuses to run scripts, start them with
 `powershell -ExecutionPolicy Bypass -File scripts/setup.ps1`.
 
-This version uses SQLite and needs no other service. The setup takes three to five minutes.
+This version uses SQLite and needs no other service. The setup takes a few minutes.
 
 There is also a dev container for VS Code. On Windows, choose **Dev Containers: Clone Repository in
-Container Volume**: in a shared Windows folder the setup takes about 20 minutes and a start one minute.
+Container Volume**, which is much faster than a shared Windows folder.
 
 ## Reproduce the results
 
 The public sales data (41 MB, CC BY 4.0) is downloaded once to `.cache/stockpilot` in your home folder
 and checked against a known SHA-256.
 
-| Command | Result | Time |
-|---|---|---|
-| `uv run python -m evaluation.report development` | Forecast errors and order replay on the first year | about 15 min |
-| `uv run python -m evaluation.report final` | The same on the held-out year | about 40 min |
-| `uv run python -m evaluation.assistant final matcher` | 40 questions without a language model | 15 s |
-| `uv run python -m evaluation.assistant final gemma4:e4b` | The same with Ollama running | 1 to 2 min |
-| `uv run python -m evaluation.assistant hard gemma4:e4b` | The 30 harder questions | 1 to 2 min |
-| `./scripts/bench.sh` | Load test with 10,000 products and 50 people | about 5 min |
+| Command | Result |
+|---|---|
+| `uv run python -m evaluation.report development` | Forecast errors and order replay on the first year |
+| `uv run python -m evaluation.report final` | The same on the held-out year |
+| `uv run python -m evaluation.assistant final matcher` | 40 questions without a language model |
+| `uv run python -m evaluation.assistant final gemma4:e4b` | The same with Ollama running |
+| `uv run python -m evaluation.assistant hard gemma4:e4b` | The 30 harder questions |
+| `./scripts/bench.sh` | Load test with 10,000 products and 50 people |
+
+The forecast reports are the slowest and can take an hour or more.
 
 Set `PYTHONPATH=src` first. The pretrained models are included when you install them with
 `uv sync --extra pretrained`; without them the reports contain the other models.

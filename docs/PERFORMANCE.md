@@ -10,8 +10,8 @@ The demo company cannot prove that forecasts work, because its demand is generat
 use [Online Retail II](https://doi.org/10.24432/C5CG6D), the sales of a British online shop from
 December 2009 to December 2011.
 
-- Cancellations, returns, test codes and bulk orders are removed by written rules in
-  [`evaluation/data.py`](../src/evaluation/data.py). 400 products have enough history.
+- Cancellations, returns and test codes are removed and exceptional bulk orders are capped, by written
+  rules in [`evaluation/data.py`](../src/evaluation/data.py). 400 products have enough history.
 - Every choice was made on the first year. The second year, 10 December 2010 to 9 December 2011, gives
   the numbers below: 49 forecast dates, one per week, 28 days ahead.
 - MASE is the error divided by the error of a simple guess on earlier data. Lower is better. Brackets
